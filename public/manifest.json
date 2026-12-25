@@ -1,0 +1,2 @@
+{"name":"Geodude","short_name":"Geodude","description":"Practise countries, capitals and flags.","start_url":"./","scope":"./","display":"standalone","orientation":"any","background_color":"#08202b","theme_color":"#08202b",
+"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}

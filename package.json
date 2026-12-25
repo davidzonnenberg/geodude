@@ -1,0 +1,8 @@
+{
+  "name": "geodude",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Geography practice PWA: countries, capitals and flags",
+  "scripts": { "data": "node scripts/build-data.js" },
+  "devDependencies": { "flag-icons": "^7", "world-atlas": "^2", "world-countries": "^5" }
+}

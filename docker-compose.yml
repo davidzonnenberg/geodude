@@ -1,0 +1,8 @@
+services:
+  geodude:
+    build: .
+    container_name: geodude
+    ports:
+      - "127.0.0.1:3007:80"
+    restart: unless-stopped
+    mem_limit: 64m
