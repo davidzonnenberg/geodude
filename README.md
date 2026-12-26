@@ -21,6 +21,10 @@ Open the server's Tailscale address on port 8448 and choose "Add to Home screen"
 
 Map: world-atlas (Natural Earth). Countries: world-countries (ODbL). Flags: flag-icons (MIT). Libraries: d3-geo and topojson-client (ISC).
 
+## Code
+
+`public/app.js` holds the map, the quizzes and the games. `public/home.js` holds the tabs, presets, training packs and score board.
+
 ## High scores
 
-One record per region, question type, answer type and round length. First-try accuracy decides, and time breaks ties (the clock stops while an answer is shown). The score board counts full rounds only: bronze from 70%, silver from 90%, gold at 100%.
+One record per region, question type and answer type, for full rounds only. First-try accuracy decides, and time breaks ties (the clock stops while an answer is shown). Medals: bronze from 70%, silver from 90%, gold at 100%.

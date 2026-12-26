@@ -11,7 +11,7 @@ const C=W.filter(c=>c.unMember||extra.includes(c.cca3)).map(c=>{
 });
 const fix=(a,o)=>Object.assign(C.find(c=>c.a3===a),o);
 fix('UNK',{name:'Kosovo',n3:'XK'});topo.objects.countries.geometries.find(g=>g.properties.name==='Kosovo').id='XK';fix('CZE',{alias:[...C.find(c=>c.a3==='CZE').alias,'Czech Republic']});
-for(const [a,x] of [['CIV',['Ivory Coast']],['MMR',['Burma']],['SWZ',['Swaziland']],['MKD',['Macedonia']],['TUR',['Turkey']],['USA',['USA','America','US']],['GBR',['UK','Britain']],['COD',['DRC','Congo Kinshasa']],['COG',['Congo Brazzaville','Congo']],['ARE',['UAE']],['CPV',['Cape Verde']],['TLS',['East Timor']]]) C.find(c=>c.a3===a).alias.push(...x);
+for(const [a,x] of [['CIV',['Ivory Coast']],['MMR',['Burma']],['SWZ',['Swaziland']],['MKD',['Macedonia']],['TUR',['Turkey']],['USA',['USA','America','US']],['GBR',['UK','Britain','Great Britain','England','Scotland','Wales']],['COD',['DRC','Congo Kinshasa']],['COG',['Congo Brazzaville','Congo']],['ARE',['UAE']],['CPV',['Cape Verde']],['TLS',['East Timor']],['NLD',['Holland']],['VAT',['Holy See']]]) C.find(c=>c.a3===a).alias.push(...x);
 const ids=new Set(topo.objects.countries.geometries.map(g=>g.id));
 console.log(C.length,'missing shapes:',C.filter(c=>!ids.has(c.n3)).map(c=>c.name));
 console.log(topo.objects.countries.geometries.filter(g=>!g.id).map(g=>g.properties.name));

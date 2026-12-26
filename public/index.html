@@ -11,7 +11,16 @@ body.vivid{--bg:#08202b;--card:#0f2f3d;--line:#1d4a5c;--tx:#effcff;--mut:#8dbac8
 html,body{height:100%}body{background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif;overscroll-behavior:none}
 button,input{font:inherit;color:inherit}button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 13px;cursor:pointer}
 button:active{transform:scale(.97)}button.on{background:var(--ac);border-color:var(--ac);color:#111;font-weight:600}
-#home{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom));height:100%;overflow:auto}
+#home{height:100%;display:flex;flex-direction:column}#pages{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:calc(18px + env(safe-area-inset-top)) 14px 24px}#pages section{display:none;max-width:560px;margin:0 auto}#pages section.on{display:block}
+#nav{display:flex;border-top:1px solid var(--line);background:var(--card);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}#nav button{flex:1;background:none;border:0;padding:6px 0;font-size:11.5px;color:var(--mut);min-width:0}#nav button.on{color:var(--ac)}#nav svg{display:block;width:24px;height:24px;margin:0 auto 2px}
+.mid{text-align:center;margin-top:10px}.set{display:block;width:100%;text-align:left;padding:13px 15px;margin-top:8px}.set b{float:right;color:var(--ac);font-weight:600}
+.item{display:flex;gap:7px;margin-bottom:8px}.item .main{flex:1;text-align:left;min-width:0;padding:12px 14px}.item .main b{display:block;overflow-wrap:anywhere}.item .main span{color:var(--mut);font-size:13px}
+#medals{display:flex;gap:8px;margin:12px 0}#medals div{flex:1;border-radius:12px;padding:9px;text-align:center;font-size:12px}#medals b{display:block;font-size:21px}#atlas{margin-top:8px}
+.sug{display:flex;gap:6px;overflow-x:auto;height:46px;align-items:center;scrollbar-width:none}.sug::-webkit-scrollbar{display:none}.sug button{flex:none;padding:8px 12px}.sug button.first{border-color:var(--ac)}.sug small{color:var(--mut)}
+#edit{display:none;position:fixed;inset:0;background:var(--bg);flex-direction:column;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 0}#edit.open{display:flex}#edtop{display:flex;gap:7px}#edit input{min-width:0;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:9px 12px;font-size:16px;outline:none}#edit input:focus{border-color:var(--ac)}#edname{flex:1}#edregions{flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#edregions button{flex:none;padding:7px 11px;font-size:13px}
+#edlist{flex:1;min-height:0;overflow-y:auto;align-content:start;padding:3px 3px 20px}#edlist .flag{opacity:.55}#edlist .flag.sel{opacity:1;box-shadow:0 0 0 3px var(--ac)}#edlist .flag[hidden]{display:none}
+.flag .shape{position:absolute;inset:8%;width:84%;height:84%!important}.flag.got .shape{opacity:.45}#board .grp{text-align:left;padding:12px 0 4px;color:var(--tx);font-weight:600}
+#game.flags.withmap #wrap{display:block;flex:0 0 32%}#game.withmap #flags{order:1}#game.withmap #a{order:2}#game.withmap #zoom{display:none}
 h1{font-size:23px}h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:20px 0 8px}
 p.sub{color:var(--mut)}.row{display:flex;flex-wrap:wrap;gap:7px}
 .mode{display:block;width:100%;text-align:left;margin-bottom:8px;padding:13px 15px}.mode b{display:block;font-size:16px}.mode span{color:var(--mut);font-size:13px}
@@ -48,22 +57,29 @@ p.sub{color:var(--mut)}.row{display:flex;flex-wrap:wrap;gap:7px}
 .stop{padding:5px 10px;font-size:14px;color:var(--tx)}.stop.end{border-color:var(--ac)}.stop.end:last-child{border-color:var(--no)}
 .results{width:100%;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:5px}.rt{flex:none;width:100%;font-size:13px;text-align:left;padding:7px 11px}.rt.sel{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
 </style></head><body>
-<div id="home">
-<h1>Geodude</h1>
-<p class="sub">Your atlas fills with color as you get to know each country.</p>
+<div id="home"><div id="pages">
+<section data-tab="play"><h1>Geodude</h1>
+<div id="presetbox"><h2>Presets</h2><div id="presets"></div></div>
 <h2>Where</h2><div class="row" id="regions"></div>
-<h2>Build your own quiz</h2><p class="sub">Ask me the…</p><div class="row" id="ask"></div><p class="sub" style="margin-top:8px">and I answer by…</p><div class="row" id="ans"></div>
-<p class="sub" style="margin-top:8px">Questions per round</p><div class="row" id="lens"></div>
-<p style="margin-top:12px"><button id="custom" class="on go">Start quiz</button></p>
-<p class="sub" id="best" style="text-align:center;margin-top:8px"></p>
-<h2>Your atlas</h2><canvas id="atlas"></canvas><p class="sub" id="prog"></p>
-<h2>High scores</h2><table id="board"></table><p class="sub" id="golds"></p>
-<h2>Other games</h2><div id="modes"></div>
-<h2>Settings</h2><div class="row" id="themes"></div>
-<div class="row" style="margin-top:8px"><button id="auto"></button><button id="bord">Country borders: on</button><button id="reset">Reset my atlas</button></div>
-</div>
+<h2>Show me the</h2><div class="row" id="ask"></div>
+<h2>I answer with the</h2><div class="row" id="ans"></div><div id="howbox"><h2>By</h2><div class="row" id="how"></div></div>
+<h2>Questions per round</h2><div class="row" id="lens"></div>
+<p style="margin-top:16px"><button id="custom" class="on go">Start quiz</button></p>
+<p class="sub mid" id="best"></p>
+<p class="mid"><button id="savepreset">Save as preset</button></p></section>
+<section data-tab="games"><h1>Games</h1><h2>Where</h2><div class="row" id="regions2"></div><h2>Choose a game</h2><div id="modes"></div></section>
+<section data-tab="train"><h1>Train</h1><h2>Work on your weak spots</h2><div id="weak"></div>
+<h2>Your packs</h2><div id="packs"></div><p style="margin-top:8px"><button id="newpack">New pack</button></p>
+<h2>Your atlas</h2><div class="row" id="regions3"></div><canvas id="atlas"></canvas><p class="sub" id="prog"></p></section>
+<section data-tab="scores"><h1>High scores</h1><div id="medals"></div><table id="board"></table><p class="sub" id="golds"></p><h2>Border run</h2><div id="runs"></div></section>
+<section data-tab="settings"><h1>Settings</h1><h2>Look</h2><div class="row" id="themes"></div><button class="set" id="bord"></button>
+<h2>Playing</h2><button class="set" id="auto"></button><button class="set" id="sinkset"></button>
+<h2>Your progress</h2><p class="sub">Scores, packs and progress are stored on this device.</p><button class="set" id="reset">Reset my atlas</button></section>
+</div><nav id="nav"><button data-go="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5v15l12-7.5z"/></svg>Play</button><button data-go="games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Games</button><button data-go="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Train</button><button data-go="scores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.8M16 6h3.5c0 3-1.5 4.5-3.7 4.8M12 14v3M8.5 20h7M10 17h4"/></svg>Scores</button><button data-go="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</button></nav></div>
+<div id="edit"><div id="edtop"><button id="edcancel">Cancel</button><input id="edname" maxlength="40" placeholder="Name of your pack"><button id="edsave" class="on">Save</button></div>
+<div class="row" id="edregions"></div><input id="edfind" autocomplete="off" placeholder="Find a country"><p class="sub" id="edcount"></p><div id="edlist" class="fgrid"></div></div>
 <div id="game"><div id="top"><button id="back">‹ Home</button><span id="title"></span><span class="st" id="stat"></span></div><div id="q"></div>
 <div id="fb"></div><div id="flags"><div id="todo" class="fgrid"></div><p id="foundhead"></p><div id="found" class="fgrid"></div></div>
 <div id="wrap"><canvas id="map"></canvas><div id="zoom"><button id="zi">+</button><button id="zo">−</button><button id="zr">⌂</button></div></div><div id="a"></div></div>
-<script src="d3-array.min.js"></script><script src="d3-geo.min.js"></script><script src="topojson-client.min.js"></script><script src="data.js"></script><script src="app.js"></script>
+<script src="d3-array.min.js"></script><script src="d3-geo.min.js"></script><script src="topojson-client.min.js"></script><script src="data.js"></script><script src="app.js"></script><script src="home.js"></script>
 </body></html>
