@@ -76,6 +76,7 @@ header{display:flex;align-items:center;gap:10px;margin-bottom:12px}header h1{fle
 #a:has(#in):has(#skip,#peek,#next){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 7px;padding-top:0;padding-bottom:7px}#a:has(#skip,#peek,#next) .sug{grid-column:1/-1;height:44px}#a:has(#in) .row:has(#skip,#peek,#next){margin:0}#a:has(#in) .row #next{margin:0!important}
 #a:has(#in) #skip,#a:has(#in) #peek{font-size:0;padding:0 11px}#a:has(#in) #skip::before{content:'Skip';font-size:14px}#a:has(#in) #peek::before{content:'Atlas';font-size:14px}}
 @media(prefers-reduced-motion:reduce){#pickbox{animation:none}}
+#myname,#a #dname{width:100%;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:11px 14px;font-size:16px;outline:none}#a .row:empty{display:none}#q .win{color:var(--ok);font-weight:700;font-size:17px}#q .lose{color:var(--no);font-weight:700;font-size:17px}
 </style></head><body>
 <div id="home"><div id="pages">
 <section data-tab="play"><header><h1>Geodude</h1><button id="gear" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></header>
@@ -87,10 +88,10 @@ header{display:flex;align-items:center;gap:10px;margin-bottom:12px}header h1{fle
 <section data-tab="learn"><header><h1>Learn</h1></header><div class="panel" id="review"></div><div id="mixcard"></div>
 <h2>Packs</h2><div id="packs"></div></section>
 <section data-tab="scores"><header><h1>Scores</h1></header><button class="where"></button><div id="medals"></div><table id="board"></table><p class="sub" id="golds"></p>
-<h2>All regions</h2><div id="regs"></div><h2>Border run</h2><div id="runs"></div></section>
+<h2>All regions</h2><div id="regs"></div><div id="dares"></div><h2>Border run</h2><div id="runs"></div></section>
 <section data-tab="settings"><header><button id="setback" class="icon" aria-label="Back">‹</button><h1>Settings</h1></header><h2>Look</h2><div class="row" id="themes"></div>
 <h2>Playing</h2><button class="set" id="auto"></button><button class="set" id="sinkset"></button>
-<h2>Your progress</h2><button class="set" id="syncset"></button><p class="sub" id="syncinfo" style="margin-top:8px"></p><button class="set" id="reset">Reset my progress</button></section>
+<h2>Name in challenges</h2><input id="myname" maxlength="20" placeholder="Your name"><h2>Your progress</h2><button class="set" id="syncset"></button><p class="sub" id="syncinfo" style="margin-top:8px"></p><button class="set" id="reset">Reset my progress</button></section>
 </div></div>
 <nav id="nav"><button data-go="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5v15l12-7.5z"/></svg>Play<em></em></button><button data-go="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5c3-1 6-.5 8 1.5 2-2 5-2.5 8-1.5v13c-3-1-6-.5-8 1.5-2-2-5-2.5-8-1.5zM12 7v13"/></svg>Learn<em></em></button><button data-go="atlas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Atlas<em></em></button><button data-go="scores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.8M16 6h3.5c0 3-1.5 4.5-3.7 4.8M12 14v3M8.5 20h7M10 17h4"/></svg>Scores<em></em></button></nav>
 <div id="picker"><div id="pickbox"><h3 id="picktitle"></h3><div id="picklist"></div></div></div>
@@ -99,5 +100,5 @@ header{display:flex;align-items:center;gap:10px;margin-bottom:12px}header h1{fle
 <div id="game"><div id="top"><button id="back">‹ Home</button><span id="title"></span><span class="st" id="stat"></span></div><div id="q"></div>
 <div id="fb"></div><div id="flags"><div id="todo" class="fgrid"></div><p id="foundhead"></p><div id="found" class="fgrid"></div></div>
 <div id="wrap"><canvas id="map"></canvas><div id="sheet"></div><div id="zoom"><button id="zi">+</button><button id="zo">−</button><button id="zr">⌂</button></div></div><div id="a"></div></div>
-<script src="d3-array.min.js"></script><script src="d3-geo.min.js"></script><script src="topojson-client.min.js"></script><script src="data.js"></script><script src="app.js"></script><script src="learn.js"></script><script src="sync.js"></script><script src="home.js"></script>
+<script src="d3-array.min.js"></script><script src="d3-geo.min.js"></script><script src="topojson-client.min.js"></script><script src="data.js"></script><script src="app.js"></script><script src="learn.js"></script><script src="challenge.js"></script><script src="sync.js"></script><script src="home.js"></script>
 </body></html>

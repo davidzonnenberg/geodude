@@ -1,7 +1,7 @@
 // Everything is cached on first visit, so the app works without the server.
 // Each open refreshes the cache in the background; the next open shows the new version.
-const CACHE='geodude-v8';
-const FILES=['./','index.html','app.js','learn.js','sync.js','home.js','data.js','d3-array.min.js','d3-geo.min.js','topojson-client.min.js','manifest.json','icon-192.png','icon-512.png','icon-maskable.png',
+const CACHE='geodude-v9';
+const FILES=['./','index.html','app.js','learn.js','challenge.js','sync.js','home.js','data.js','d3-array.min.js','d3-geo.min.js','topojson-client.min.js','manifest.json','icon-192.png','icon-512.png','icon-maskable.png',
   ...['Europe','Africa','Asia','North-America','South-America','Oceania'].map(r=>`flags-${r}.webp`)];
 const fresh=u=>new Request(u,{cache:'no-cache'});
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(fresh))).then(()=>self.skipWaiting())));

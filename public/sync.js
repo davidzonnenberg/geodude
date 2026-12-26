@@ -2,6 +2,8 @@
    Every entry (a country, a card, a pack) has the time it last changed; the newest one wins, also for deletions.
    Records keep the best score. Settings stay on the device. */
 const SYNCED=['m','t','c','x','b','packs','p','r','n'],URLS='sync/';
+// a public copy has no homeserver behind it
+const SYNC_HERE=!/\.github\.io$/.test(location.hostname);
 let stamps=store.get('ts',{}),syncState=store.get('synced',null),syncError='',timer=0,busy=false;
 const presetKey=p=>[p.region,p.ask,p.ans,p.len].join('|');
 const flat=(k,v)=>!v?{}:k==='packs'?Object.fromEntries(v.map(p=>[p.id,p])):k==='p'?Object.fromEntries(v.map(p=>[presetKey(p),p])):v;
@@ -32,7 +34,7 @@ const canon=v=>JSON.stringify(v,(_,o)=>o&&typeof o==='object'&&!Array.isArray(o)
 const put=(name,body)=>fetch(URLS+name,{method:'PUT',body,headers:{'Content-Type':'application/json'}}).then(r=>{if(!r.ok)throw Error('save '+r.status)});
 async function sync(){
   const playing=()=>(G&&!G.atlas)||draft;
-  if(!S.sync||busy||playing())return;busy=true;let changed=false;
+  if(!S.sync||!SYNC_HERE||busy||playing())return;busy=true;let changed=false;
   try{
     const r=await fetch(URLS+'state.json',{cache:'no-store'});let remote={};
     if(r.ok){remote=await r.json();if(remote.v!==1)throw Error('unknown file')}else if(r.status!==404)throw Error('load '+r.status);
@@ -46,5 +48,5 @@ async function sync(){
   finally{busy=false;if(G?.atlas)map.draw();else if(!playing()&&(changed||S.tab==='settings'))home()}
 }
 function syncSoon(){clearTimeout(timer);timer=setTimeout(sync,2500)}
-const syncText=()=>!S.sync?'Scores, packs and progress stay on this device only.':syncError?'The homeserver can\'t be reached right now. Everything is safe on this device and syncs later.':syncState?`Last synced ${new Date(syncState).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}. Scores, packs and progress are the same on all your devices.`:'Not synced yet.';
+const syncText=()=>!S.sync||!SYNC_HERE?'Scores, packs and progress stay on this device only.':syncError?'The homeserver can\'t be reached right now. Everything is safe on this device and syncs later.':syncState?`Last synced ${new Date(syncState).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}. Scores, packs and progress are the same on all your devices.`:'Not synced yet.';
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});addEventListener('online',sync);

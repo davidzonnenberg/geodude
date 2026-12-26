@@ -65,6 +65,7 @@ function renderScores(){
     WANTS.map(ask=>`<tr><td>${({Shape:'Outline',Map:'Map'})[ask]||ask}</td>`+COLS7.map(ans=>{if(!ASKS[ask].includes(ans))return'<td></td>';const q={region,ask,ans,len:'All'},r=record(q);return`<td><button class="cell ${r?medal(r):'empty'}" data-q="${keyOf(q)}" aria-label="${quizName(ask,ans)}">${r?Math.floor(r.right/r.total*100):'·'}</button></td>`}).join('')+'</tr>').join('');
   $('golds').textContent='% right on the first try with all questions. Tap a square to set up that quiz.';
   $('regs').innerHTML='';for(const r of Object.keys(REG)){const m=of(r),b=el('button','reg',`<b>${r}</b><div class="bar">${kinds.map(k=>`<i class="${k}" style="width:${m[k]/total*100}%"></i>`).join('')}</div><small>${m.gold}/${total} gold</small>`);b.onclick=()=>{S.region=r;go('scores')};$('regs').append(b)}
+  renderDares();
   const t=store.get('b',{});$('runs').innerHTML=Object.keys(t).length?Object.keys(t).map(r=>`<p>${r}: shortest route in <b>${t[r].perfect}</b> of ${t[r].played} runs</p>`).join(''):'<p class="sub">No runs yet.</p>';
 }
 $('board').onclick=e=>{const k=e.target.dataset.q;if(!k)return;[S.region,S.ask,S.ans,S.len]=k.split('|');S.how=S.ans.split(':')[1]||S.how;go('play')};
@@ -74,7 +75,8 @@ function renderSettings(){
   const set=(id,label,value,flip)=>{$(id).innerHTML=`${label}<b>${value}</b>`;$(id).onclick=()=>{flip();save();home()}};
   set('auto','After a right answer',S.auto?'Go on by itself':'Wait for my tap',()=>S.auto=!S.auto);
   set('sinkset','Found flags and outlines',S.sink?'Move to the bottom':'Stay in place',()=>S.sink=!S.sink);
-  set('syncset','Sync with the homeserver',S.sync?'On':'Off',()=>{S.sync=!S.sync;if(S.sync)sync()});$('syncinfo').textContent=syncText();
+  $('myname').value=S.name||'';$('myname').oninput=()=>{S.name=$('myname').value.trim();save()};
+  $('syncset').style.display=SYNC_HERE?'':'none';set('syncset','Sync with the homeserver',S.sync?'On':'Off',()=>{S.sync=!S.sync;if(S.sync)sync()});$('syncinfo').textContent=syncText();
   delete $('reset').dataset.sure;$('reset').textContent='Reset my learning progress';twice($('reset'),'Tap again to erase atlas, review and mix-ups',()=>{mastery={};trouble={};cards={};mix={};store.set('c',cards);store.set('x',mix);store.set('m',mastery);store.set('t',trouble);home()});
 }
 
@@ -119,7 +121,7 @@ addEventListener('popstate',()=>{
   if(picking){const {run}=picking;picking=null;$('picker').classList.remove('open');run?.();return}
   if(G&&!G.atlas)close();else if(draft)shut();syncSoon()});
 new ResizeObserver(()=>{if(G&&$('wrap').clientWidth){const k=map.w,h=map.h;map.size();if(k&&(map.w!==k||map.h!==h)){map.x+=(map.w-k)/2;map.y+=(map.h-h)/2}map.draw()}}).observe($('wrap'));
-home();sync();
+home();sync();readLink();addEventListener('hashchange',readLink);
 // a new version takes over as soon as nothing is being played or edited
 if('serviceWorker' in navigator){const had=navigator.serviceWorker.controller;let fresh=false;const swap=()=>{if(fresh&&!(G&&!G.atlas)&&!draft&&!picking)location.reload()};
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){fresh=true;swap()}});addEventListener('popstate',()=>setTimeout(swap));navigator.serviceWorker.register('sw.js')}

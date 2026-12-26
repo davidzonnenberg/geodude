@@ -17,15 +17,16 @@ const oldAns=(ask,ans)=>({'Tap map':'Map','Tap flag':'Flag'})[ans]||(['Type','Ch
 S.ans=oldAns(S.ask,S.ans);if(!ASKS[S.ask]?.includes(S.ans)){S.ask='Name';S.ans='Map'}
 const TROUBLE='trouble';
 let packs=store.get('packs',[]),trouble=store.get('t',{}),presets=store.get('p',[]);
-const packOf=scope=>packs.find(p=>'pack:'+p.id===scope);
+let guest=null,playScope=null; // the countries of a friend's pack, and the place of the round being played
+const packOf=scope=>scope==='pack:guest'?guest:packs.find(p=>'pack:'+p.id===scope);
 const members=scope=>REG[scope]?C.filter(c=>scope==='World'||c.region===scope):scope===TROUBLE?C.filter(c=>trouble[c.a3]):C.filter(c=>packOf(scope)?.list.includes(c.a3));
 const scopeName=scope=>REG[scope]?scope:scope===TROUBLE?'Trouble spots':packOf(scope)?.name||'Pack';
 // the map area for a scope: its own region, or the world when it spans several
 const areaOf=scope=>{if(REG[scope])return scope;const r=new Set(members(scope).map(c=>c.region));return r.size===1?[...r][0]:'World'};
 const esc=t=>t.replace(/[&<>"]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[x]));
-const inRegion=()=>members(S.region);
+const scopeNow=()=>playScope||S.region, inRegion=()=>members(scopeNow());
 const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim();
-const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const shuffle=(a,rnd=Math.random)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const lvl=c=>mastery[c.a3]||0, LV=['#00000000','#8a5a44','#c98b3c','#e8c34a','#3fbf6f'];
 
 /* map engine: paths are built once per region, pan and zoom only change the canvas transform */
@@ -125,8 +126,8 @@ addEventListener('keydown',e=>{if(e.key==='Enter'&&cont&&!e.repeat){e.preventDef
 const layout=v=>$('game').className=v;
 const say=(html,ok)=>{$('fb').innerHTML=html?`<div style="border-color:var(--${ok?'ok':'no'})">${html}</div>`:''};
 function open(title,tab){if(!tab)document.body.classList.add('playing');$('sheet').classList.remove('open');if(!tab&&!history.state)history.pushState(1,'');$('home').style.display='none';$('game').style.display='flex';$('title').textContent=title;$('q').innerHTML='';$('a').innerHTML='';say('');layout('');
-  map.size();map.build(areaOf(S.region));map.paint=()=>null;map.tap=null;map.dots=true;map.plain=false;map.home()}
-function close(){clearInterval(G?.timer);G=null;cont=null;document.body.classList.remove('playing');$('game').style.display='none';$('home').style.display='';home()}
+  map.size();map.build(areaOf(scopeNow()));map.paint=()=>null;map.tap=null;map.dots=true;map.plain=false;map.home()}
+function close(){clearInterval(G?.timer);G=null;cont=null;playScope=null;document.body.classList.remove('playing');$('game').style.display='none';$('home').style.display='';home()}
 function clock(extra){let t0=Date.now(),held=0;clearInterval(G.timer);G.pause=()=>held||=Date.now();G.resume=()=>{if(held){t0+=Date.now()-held;held=0}};G.elapsed=()=>(held||Date.now())-t0;const f=()=>{const s=G.elapsed()/1000|0;$('stat').textContent=`${extra()} · ${s/60|0}:${String(s%60).padStart(2,'0')}`};G.tick=f;f();G.timer=setInterval(f,500)}
 function grade(c,ok){mastery[c.a3]=Math.max(0,Math.min(4,ok?lvl(c)+1:Math.max(1,lvl(c)-1)));store.set('m',mastery);
   const t=(trouble[c.a3]||0)+(ok?-1:2);if(t>0)trouble[c.a3]=Math.min(6,t);else delete trouble[c.a3];store.set('t',trouble)}
@@ -137,8 +138,8 @@ function drawOutline(c){const s=features.find(f=>byN[f.id]===c);if(!s)return`<sp
   const big=Math.max(...parts.map(q=>d3.geoArea({type:'Polygon',coordinates:q})));const f={type:'MultiPolygon',coordinates:parts.filter(q=>d3.geoArea({type:'Polygon',coordinates:q})>big*.04&&(c.a3!=='FRA'||d3.geoDistance(q[0][0],c.ll)<.3))};
   const pr=d3.geoMercator().rotate([-c.ll[0],0]).fitSize([300,260],f);return`<svg class="shape" viewBox="-2 -2 304 264"><path d="${d3.geoPath(pr)(f)}" fill="var(--ac)"/></svg>`}
 
-function quiz(title,pick){
-  open(title);G={queue:pick,i:0,right:0,total:pick.length,missed:new Set(),hinted:new Set()};const kind=pick.find(q=>isGrid(q.ans))?.ans;if(kind)buildFlags(kind);clock(()=>`${G.right}/${G.total}`);next();
+function quiz(title,pick,seed){
+  open(title);G={queue:pick,i:0,right:0,total:pick.length,missed:new Set(),hinted:new Set(),random:key=>seed===undefined?Math.random:seeded(seed+key)};const kind=pick.find(q=>isGrid(q.ans))?.ans;if(kind)buildFlags(kind);clock(()=>`${G.right}/${G.total}`);next();
 }
 const flagTwin=(a,b)=>['MCO','IDN'].includes(a.a3)&&['MCO','IDN'].includes(b.a3);
 const mapHidden=()=>!['','run','explore','flags withmap'].includes($('game').className);
@@ -174,8 +175,8 @@ function next(){
     const answered=(ok,o)=>{$('sug').innerHTML='';answer(ok,o)};
     typing(want,o=>answered(o===c||(ask==='Flag'&&flagTwin(c,o)),o),{typed:v=>{const t=norm(v);if((want==='cap'?capsOf(c):[norm(c.name)]).includes(t))answered(true)}});
     $('skip').onclick=()=>!G.done&&answered(false);if(view)atlasButton(c);return}
-  const others=shuffle(C.filter(o=>o!==c&&o.region===c.region&&(want!=='cap'||o.cap.length))).sort((a,b)=>c.borders.includes(b.a3)-c.borders.includes(a.a3)).slice(0,3);
-  const box=document.createElement('div');box.className='grid';for(const o of shuffle([c,...others])){const b=document.createElement('button');b.textContent=want==='cap'?o.cap[0]:o.name;if(o===c)b.dataset.right=1;b.onclick=()=>{if(G.done)return cont?.();b.style.borderColor=css(o===c?'--ok':'--no');answer(o===c,o)};box.append(b)}$('a').append(box);
+  const rnd=G.random(c.a3),others=shuffle(C.filter(o=>o!==c&&o.region===c.region&&(want!=='cap'||o.cap.length)),rnd).sort((a,b)=>c.borders.includes(b.a3)-c.borders.includes(a.a3)).slice(0,3);
+  const box=document.createElement('div');box.className='grid';for(const o of shuffle([c,...others],rnd)){const b=document.createElement('button');b.textContent=want==='cap'?o.cap[0]:o.name;if(o===c)b.dataset.right=1;b.onclick=()=>{if(G.done)return cont?.();b.style.borderColor=css(o===c?'--ok':'--no');answer(o===c,o)};box.append(b)}$('a').append(box);
   if(view)atlasButton(c);
 }
 function answer(ok,hit){
@@ -199,9 +200,9 @@ const COLS=8,sheet=r=>`flags-${r.replace(' ','-')}.webp`,tile={};
 function flagStyle(c){const list=C.filter(o=>o.region===c.region),i=list.indexOf(c),rows=Math.ceil(list.length/COLS);
   return`background-image:url(${sheet(c.region)});background-size:${COLS*100}% ${rows*100}%;background-position:${i%COLS/(COLS-1)*100}% ${(i/COLS|0)/(rows-1)*100}%`}
 function buildFlags(kind){
-  let list=pool(S.region,kind,kind);
+  let list=pool(scopeNow(),kind,kind);const rnd=G.random('grid');
   // a small pack gets extra flags from the same regions, or it would be too easy
-  if(list.length<24)list=[...list,...shuffle(C.filter(c=>c.a3!=='TUV'&&!list.includes(c)&&list.some(o=>o.region===c.region))).slice(0,REG[S.region]?0:24-list.length)];list=shuffle(list);
+  if(list.length<24)list=[...list,...shuffle(C.filter(c=>c.a3!=='TUV'&&!list.includes(c)&&list.some(o=>o.region===c.region)),rnd).slice(0,REG[scopeNow()]?0:24-list.length)];list=shuffle(list,rnd);
   $('todo').innerHTML=$('found').innerHTML='';$('foundhead').textContent='';$('flags').scrollTop=0;
   for(const c of list){const b=document.createElement('button');b.className='flag';b.dataset.a=c.a3;b.dataset.n=$('todo').children.length;b.innerHTML=(kind==='Flag'?`<i style="${flagStyle(c)}"></i>`:silhouette(c))+'<small></small>';tile[c.a3]=b;$('todo').append(b)}
   $('flags').onclick=e=>{if(G.done)return cont?.();const b=e.target.closest('.flag');if(!b||b.classList.contains('got'))return;
@@ -241,22 +242,21 @@ const medal=r=>{const p=r.right/r.total;return p===1?'gold':p>=.9?'silver':p>=.7
 const medalTag=r=>medal(r)==='none'?'':`<i class="medal ${medal(r)}">${medal(r)}</i> `;
 const show=r=>`${medalTag(r)}${r.right}/${r.total} in ${time(r.ms)}`;
 function saveRecord(){
+  G.final=G.elapsed();
   if(G.note)return`<small>${G.note()}</small>`;
-  const q=G.setup;if(!q||q.len!=='All'||!REG[q.region])return'<small>Practice round, no high score</small>';const old=record(q),r={right:G.right,total:G.total,ms:G.elapsed(),at:Date.now()};
+  const q=G.setup;if(!q||q.len!=='All'||!REG[q.region])return'<small>Practice round, no high score</small>';const old=record(q),r={right:G.right,total:G.total,ms:G.final,at:Date.now()};
   if(!beats(r,old))return`<small>${show(r)}</small><small>Your best: ${show(old)}</small>`;
   records[keyOf(q)]=r;store.set('r',records);navigator.storage?.persist?.();
   return`<small class="new">${old?'New high score!':'First score set!'}</small><small>${show(r)}</small>${old?`<small>Before: ${show(old)}</small>`:''}`;
 }
-function done(){layout('');map.size();const score=saveRecord();clearInterval(G.timer);$('q').innerHTML=`<span class="big">${G.right} of ${G.total} first try</span>${score}<small>${G.missed.size+G.hinted.size?'Practise next: '+[...new Set([...G.missed,...G.hinted])].map(c=>c.name).join(', '):'Flawless'}</small>`;map.home();map.paint=x=>lvl(x)?LV[lvl(x)]:null;map.draw();
+function done(){layout('');map.size();const score=saveRecord();clearInterval(G.timer);$('q').innerHTML=`<span class="big">${G.right} of ${G.total} first try</span>${versus()}${score}<small>${G.missed.size+G.hinted.size?'Practise next: '+[...new Set([...G.missed,...G.hinted])].map(c=>c.name).join(', '):'Flawless'}</small>`;map.home();map.paint=x=>lvl(x)?LV[lvl(x)]:null;map.draw();
   const miss=[...new Set([...G.missed,...G.hinted])],kind=new Map(G.queue.map(q=>[q.c,q])),again=G.again;
-  $('a').innerHTML=`<div class="row">${miss.length?`<button id="drill">Practise ${miss.length===1?'the miss':miss.length+' misses'}</button><button id="keep">Save as pack</button>`:''}<button id="again" class="on go">Again</button></div>`;$('again').onclick=again;
+  $('a').innerHTML=`<div class="row">${miss.length?`<button id="drill">Practise ${miss.length===1?'the miss':miss.length+' misses'}</button><button id="keep">Save as pack</button>`:''}</div><div class="row">${G.round?`<button id="dare">${G.round.from?'Send my result back':'Challenge a friend'}</button>`:''}<button id="again" class="on go">Again</button></div>`;if(G.round)$('dare').onclick=()=>dare(G.round,{right:G.right,total:G.total,ms:G.final});$('again').onclick=again;
   if(miss.length){const drill=()=>{quiz('Your misses',shuffle(miss).map(c=>kind.get(c)));G.again=drill};$('drill').onclick=drill;
     $('keep').onclick=()=>{const n=packs.filter(p=>p.name.startsWith('Misses')).length+1;packs.push({id:Date.now().toString(36),name:'Misses '+n,list:miss.map(c=>c.a3)});store.set('packs',packs);$('keep').textContent='Saved in Learn';$('keep').disabled=true}}}
 
 function start(mode){
-  if(mode==='custom'){const q=setup(),list=shuffle(pool(q.region,q.ask,q.ans)),best=q.len==='All'&&record(q);if(!list.length)return;
-    quiz(quizName(q.ask,q.ans),(q.len==='All'?list:list.slice(0,q.len)).map(c=>({c,ask:q.ask,ans:q.ans})));
-    G.setup=q;G.again=()=>start(mode);if(best)$('title').innerHTML+=`<small>best ${best.right}/${best.total} · ${time(best.ms)}</small>`;return}
+  if(mode==='custom')return playRound({...setup(),seed:newSeed()});
   if(mode==='all')return nameAll(); if(mode==='mystery')return mystery(); if(mode==='twins')return twins(); if(mode==='route')return route();
 }
 function nameAll(){
