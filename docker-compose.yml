@@ -4,5 +4,10 @@ services:
     container_name: geodude
     ports:
       - "127.0.0.1:3007:80"
+    volumes:
+      - data:/data
     restart: unless-stopped
     mem_limit: 64m
+
+volumes:
+  data:

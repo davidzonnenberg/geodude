@@ -36,6 +36,10 @@ function renderGames(){
 
 function renderTrain(){
   const t=members(TROUBLE),use=scope=>{S.region=scope;go('play')};$('weak').innerHTML='';
+  const card=(title,text,run,off)=>{const b=el('button','mode',`<b>${title}</b><span>${text}</span>`);b.disabled=!!off;b.onclick=run;$('weak').append(b);return b};
+  const d=dueCards().length,k=Object.keys(cards).length,mix=mixPairs();
+  card(`Review${d?' · '+d+' due':''}`,k?`Misses come back next time, what you know comes back later. ${k} things in your review, new ones come from ${esc(scopeName(S.region))}.`:`A mix of places, flags, capitals and outlines. What you miss comes back next time, what you know comes back later. Starts with ${esc(scopeName(S.region))}.`,review).style.borderColor=css('--ac');
+  card(`Mix-ups · ${mix.length}`,mix.length?mix.slice(0,3).map(m=>`${m.a.name} and ${m.b.name} (${LABEL[m.kind]})`).join(', ')+(mix.length>3?' and more':''):'Empty for now. When you take one country for another, the pair lands here.',mixups,!mix.length);
   const a=el('button','mode',`<b>Trouble spots · ${t.length}</b><span>${t.length?'Countries you got wrong lately. They leave the list as you get them right.':'Empty for now. Countries you get wrong land here by themselves.'}</span>`);a.disabled=!t.length;a.onclick=()=>use(TROUBLE);
   const b=el('button','mode',`<b>Smart round · ${esc(scopeName(S.region))}</b><span>Picks your weakest countries. Each gets harder as you learn it.</span>`);b.onclick=()=>start('smart');$('weak').append(a,b);
   $('packs').innerHTML=packs.length?'':'<p class="sub">Make a set of the countries you want to practise, then quiz it any way you like.</p>';
@@ -44,6 +48,7 @@ function renderTrain(){
     twice(x,'Delete?',()=>{const id='pack:'+p.id;packs=packs.filter(o=>o!==p);presets=presets.filter(o=>o.region!==id);store.set('packs',packs);store.set('p',presets);if(S.region===id){S.region='Europe';save()}home()});row.append(m,e,x);$('packs').append(row)});
   chips('regions3',Object.keys(REG),areaOf(S.region),v=>S.region=v);
   const area=areaOf(S.region),all=members(area);$('prog').textContent=`${all.filter(c=>lvl(c)>=1).length} of ${all.length} seen · ${all.filter(c=>lvl(c)===4).length} mastered. Brown is shaky, gold is good, green is mastered.`;
+  $('explore').onclick=()=>explore();atlas.tap=c=>explore(c);
   atlas.size();atlas.build(area);atlas.paint=c=>lvl(c)?LV[lvl(c)]:null;atlas.home();
 }
 
@@ -63,7 +68,8 @@ function renderSettings(){
   set('bord','Country borders',S.borders?'On':'Off',()=>S.borders=!S.borders);
   set('auto','After a right answer',S.auto?'Go on by itself':'Wait for my tap',()=>S.auto=!S.auto);
   set('sinkset','Found flags and outlines',S.sink?'Move to the bottom':'Stay in place',()=>S.sink=!S.sink);
-  delete $('reset').dataset.sure;$('reset').textContent='Reset my atlas';twice($('reset'),'Tap again to erase your atlas and trouble spots',()=>{mastery={};trouble={};store.set('m',mastery);store.set('t',trouble);home()});
+  set('syncset','Sync with the homeserver',S.sync?'On':'Off',()=>{S.sync=!S.sync;if(S.sync)sync()});$('syncinfo').textContent=syncText();
+  delete $('reset').dataset.sure;$('reset').textContent='Reset my atlas';twice($('reset'),'Tap again to erase your atlas, review, mix-ups and trouble spots',()=>{mastery={};trouble={};cards={};mix={};store.set('c',cards);store.set('x',mix);store.set('m',mastery);store.set('t',trouble);home()});
 }
 
 function home(){
@@ -99,9 +105,9 @@ $('edsave').onclick=()=>{if(!draft.sel.size)return;const name=$('edname').value.
 
 $('custom').onclick=()=>start('custom');$('back').onclick=()=>history.state?history.back():close();
 $('zi').onclick=()=>map.zoom(1.6);$('zo').onclick=()=>map.zoom(1/1.6);$('zr').onclick=()=>map.home();
-addEventListener('popstate',()=>{if(G)close();else if(draft)shut()});
+addEventListener('popstate',()=>{if(G)close();else if(draft)shut();syncSoon()});
 new ResizeObserver(()=>{if(G&&$('wrap').clientWidth){const k=map.w,h=map.h;map.size();if(k&&(map.w!==k||map.h!==h)){map.x+=(map.w-k)/2;map.y+=(map.h-h)/2}map.draw()}}).observe($('wrap'));
-atlas=makeMap($('atlas'));home();
+atlas=makeMap($('atlas'));home();sync();
 // a new version takes over as soon as nothing is being played or edited
 if('serviceWorker' in navigator){const had=navigator.serviceWorker.controller;let fresh=false;const swap=()=>{if(fresh&&!G&&!draft)location.reload()};
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){fresh=true;swap()}});addEventListener('popstate',()=>setTimeout(swap));navigator.serviceWorker.register('sw.js')}

@@ -56,6 +56,9 @@ p.sub{color:var(--mut)}.row{display:flex;flex-wrap:wrap;gap:7px}
 .tog button{padding:6px 11px;font-size:13px;border-radius:10px}.stops{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;overflow-y:auto;max-height:112px;width:100%;flex:0 1 auto}#game.run.solo #q{max-height:none}#game.solo .stops{max-height:none}
 .stop{padding:5px 10px;font-size:14px;color:var(--tx)}.stop.end{border-color:var(--ac)}.stop.end:last-child{border-color:var(--no)}
 .results{width:100%;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:5px}.rt{flex:none;width:100%;font-size:13px;text-align:left;padding:7px 11px}.rt.sel{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
+#sheet{display:none;position:absolute;left:0;right:0;bottom:0;max-height:75%;overflow-y:auto;background:var(--card);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:14px}#sheet.open{display:block}#game.explore #q{display:none}#game.explore #zoom{bottom:auto;top:10px}
+#sheet .head{display:flex;gap:12px;align-items:center}#sheet .head i{flex:none;width:92px;aspect-ratio:4/3;border-radius:8px;box-shadow:0 0 0 1px var(--line)}#sheet .head b{font-size:19px;display:block}#sheet .head button{margin-left:auto;align-self:start}#sheet small{color:var(--mut)}#sheet .row{margin-top:9px}#sheet .row button,#sheet .tag{padding:5px 10px;font-size:13px;background:var(--bg)}.tag{border-radius:9px;border:1px solid var(--line)}
+#a .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}#a .pair button{min-height:58px;position:relative;font-size:16px}#a .pair .flag{aspect-ratio:4/3;min-height:0}#a .pair .flag small{font-size:14px;padding:4px}
 </style></head><body>
 <div id="home"><div id="pages">
 <section data-tab="play"><h1>Geodude</h1>
@@ -68,18 +71,18 @@ p.sub{color:var(--mut)}.row{display:flex;flex-wrap:wrap;gap:7px}
 <p class="sub mid" id="best"></p>
 <p class="mid"><button id="savepreset">Save as preset</button></p></section>
 <section data-tab="games"><h1>Games</h1><h2>Where</h2><div class="row" id="regions2"></div><h2>Choose a game</h2><div id="modes"></div></section>
-<section data-tab="train"><h1>Train</h1><h2>Work on your weak spots</h2><div id="weak"></div>
+<section data-tab="train"><h1>Train</h1><div id="weak" style="margin-top:14px"></div>
 <h2>Your packs</h2><div id="packs"></div><p style="margin-top:8px"><button id="newpack">New pack</button></p>
-<h2>Your atlas</h2><div class="row" id="regions3"></div><canvas id="atlas"></canvas><p class="sub" id="prog"></p></section>
+<h2>Your atlas</h2><div class="row" id="regions3"></div><canvas id="atlas"></canvas><p style="margin-top:8px"><button id="explore" class="go">Open the atlas</button></p><p class="sub" id="prog"></p></section>
 <section data-tab="scores"><h1>High scores</h1><div id="medals"></div><table id="board"></table><p class="sub" id="golds"></p><h2>Border run</h2><div id="runs"></div></section>
 <section data-tab="settings"><h1>Settings</h1><h2>Look</h2><div class="row" id="themes"></div><button class="set" id="bord"></button>
 <h2>Playing</h2><button class="set" id="auto"></button><button class="set" id="sinkset"></button>
-<h2>Your progress</h2><p class="sub">Scores, packs and progress are stored on this device.</p><button class="set" id="reset">Reset my atlas</button></section>
+<h2>Your progress</h2><button class="set" id="syncset"></button><p class="sub" id="syncinfo" style="margin-top:8px"></p><button class="set" id="reset">Reset my atlas</button></section>
 </div><nav id="nav"><button data-go="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5v15l12-7.5z"/></svg>Play</button><button data-go="games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Games</button><button data-go="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Train</button><button data-go="scores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.8M16 6h3.5c0 3-1.5 4.5-3.7 4.8M12 14v3M8.5 20h7M10 17h4"/></svg>Scores</button><button data-go="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</button></nav></div>
 <div id="edit"><div id="edtop"><button id="edcancel">Cancel</button><input id="edname" maxlength="40" placeholder="Name of your pack"><button id="edsave" class="on">Save</button></div>
 <div class="row" id="edregions"></div><input id="edfind" autocomplete="off" placeholder="Find a country"><p class="sub" id="edcount"></p><div id="edlist" class="fgrid"></div></div>
 <div id="game"><div id="top"><button id="back">‹ Home</button><span id="title"></span><span class="st" id="stat"></span></div><div id="q"></div>
 <div id="fb"></div><div id="flags"><div id="todo" class="fgrid"></div><p id="foundhead"></p><div id="found" class="fgrid"></div></div>
-<div id="wrap"><canvas id="map"></canvas><div id="zoom"><button id="zi">+</button><button id="zo">−</button><button id="zr">⌂</button></div></div><div id="a"></div></div>
-<script src="d3-array.min.js"></script><script src="d3-geo.min.js"></script><script src="topojson-client.min.js"></script><script src="data.js"></script><script src="app.js"></script><script src="home.js"></script>
+<div id="wrap"><canvas id="map"></canvas><div id="sheet"></div><div id="zoom"><button id="zi">+</button><button id="zo">−</button><button id="zr">⌂</button></div></div><div id="a"></div></div>
+<script src="d3-array.min.js"></script><script src="d3-geo.min.js"></script><script src="topojson-client.min.js"></script><script src="data.js"></script><script src="app.js"></script><script src="learn.js"></script><script src="sync.js"></script><script src="home.js"></script>
 </body></html>
