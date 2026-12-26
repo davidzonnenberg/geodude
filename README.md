@@ -15,7 +15,7 @@ Open the server's Tailscale address on port 8448 and choose "Add to Home screen"
 
 `git pull && docker compose up -d --build`. When files are added to `public/`, add them to `sw.js` too.
 
-`npm run data` rebuilds `public/data.js`.
+`npm run data` rebuilds `public/data.js`. After that, `node scripts/flags.js` redraws the flag sheets.
 
 ## Data
 

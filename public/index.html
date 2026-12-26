@@ -23,16 +23,26 @@ p.sub{color:var(--mut)}.row{display:flex;flex-wrap:wrap;gap:7px}
 #q img{height:52px;border-radius:5px;box-shadow:0 0 0 1px var(--line);vertical-align:middle}
 #wrap{flex:1;position:relative;min-height:0}#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #zoom{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px}#zoom button{width:40px;height:40px;padding:0;opacity:.9}
-#fb{position:absolute;left:10px;right:10px;top:8px;text-align:center;pointer-events:none}#fb div{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 14px}
+#fb{height:0;position:relative;top:8px;z-index:3;text-align:center;pointer-events:none;padding:0 10px}#fb div{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 14px}
 #a{padding:8px 10px calc(12px + env(safe-area-inset-bottom))}#a input{width:100%;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 15px;font-size:17px;outline:none}#a input:focus{border-color:var(--ac)}
 #a .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}#a .grid button{min-height:50px}#a .grid img{height:66px;max-width:100%;border-radius:5px;display:block;margin:auto}
-#a .row{margin-top:8px;justify-content:center}
+#a .row{margin-top:8px;justify-content:center;flex-wrap:nowrap}#a .row button{min-height:48px}#a .row .go{flex:1;width:auto}
 .picks{margin-top:10px;background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:13px;user-select:all}
 #title small{display:block;color:var(--mut);font-size:12px}#q .new{color:var(--ac);font-weight:700;font-size:17px}
 #board{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;margin-bottom:6px}#board th{color:var(--mut);font-weight:500;padding:2px 0}#board th:first-child{width:31%}#board td{padding:2px}#board td:first-child{color:var(--mut);padding-left:0}
 .cell{width:100%;height:34px;padding:0;border-radius:8px;font-size:12px}.cell.empty{color:var(--mut)}
 .gold{background:#f5c542;color:#111;border-color:#f5c542}.silver{background:#c9d3da;color:#111;border-color:#c9d3da}.bronze{background:#c98a55;color:#111;border-color:#c98a55}
 .medal{font-style:normal;font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px}
+#q .shape{height:76px;max-width:100%}
+#flags,#game.solo #wrap,#game.flags #wrap,#game.plain #wrap{display:none}
+#game.solo #q{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}#game.solo #q .big{font-size:34px;line-height:1.15}
+#game.solo #q .shape{flex:0 1 340px;min-height:0;height:auto;width:100%}#game.solo #q img{flex:0 1 200px;min-height:0;height:auto;max-width:88%;object-fit:contain;box-shadow:none}
+#game.solo #fb,#game.flags #fb,#game.plain #fb{height:auto;min-height:46px;top:0;flex:none}
+#game.flags #flags{display:block;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 10px 12px}#game.flags #q{padding-bottom:4px}#game.flags #a{padding-top:0}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px}#foundhead{color:var(--mut);font-size:13px;margin:12px 0 6px}
+.flag{position:relative;aspect-ratio:4/3;padding:0;border:0;border-radius:8px;overflow:hidden;background:var(--card);touch-action:manipulation;box-shadow:0 0 0 1px var(--line)}
+.flag i{position:absolute;inset:0}.flag small{position:absolute;left:0;right:0;bottom:0;background:#000b;color:#fff;font-size:11px;line-height:1.2;padding:2px 3px}.flag small:empty{display:none}
+.flag.right{box-shadow:0 0 0 4px var(--ok)}.flag.wrong{box-shadow:0 0 0 4px var(--no)}.flag.got i{opacity:.45}.flag.got::after{content:'✓';position:absolute;top:2px;right:6px;color:var(--ok);font-weight:700;text-shadow:0 0 3px #000}
 </style></head><body>
 <div id="home">
 <h1>Geodude</h1>
@@ -46,10 +56,10 @@ p.sub{color:var(--mut)}.row{display:flex;flex-wrap:wrap;gap:7px}
 <h2>High scores</h2><table id="board"></table><p class="sub" id="golds"></p>
 <h2>Other games</h2><div id="modes"></div>
 <h2>Settings</h2><div class="row" id="themes"></div>
-<div class="row" style="margin-top:8px"><button id="bord">Country borders: on</button><button id="reset">Reset my atlas</button></div>
+<div class="row" style="margin-top:8px"><button id="auto"></button><button id="bord">Country borders: on</button><button id="reset">Reset my atlas</button></div>
 </div>
 <div id="game"><div id="top"><button id="back">‹ Home</button><span id="title"></span><span class="st" id="stat"></span></div><div id="q"></div>
-<div id="wrap"><canvas id="map"></canvas><div id="fb"></div><div id="zoom"><button id="zi">+</button><button id="zo">−</button><button id="zr">⌂</button></div></div><div id="a"></div></div>
+<div id="fb"></div><div id="flags"><div id="todo" class="fgrid"></div><p id="foundhead"></p><div id="found" class="fgrid"></div></div>
+<div id="wrap"><canvas id="map"></canvas><div id="zoom"><button id="zi">+</button><button id="zo">−</button><button id="zr">⌂</button></div></div><div id="a"></div></div>
 <script src="d3-array.min.js"></script><script src="d3-geo.min.js"></script><script src="topojson-client.min.js"></script><script src="data.js"></script><script src="app.js"></script>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
 </body></html>

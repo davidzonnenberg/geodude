@@ -1,6 +1,6 @@
 const {C,flags,topo}=window.DATA, $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('geodude.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('geodude.'+k,JSON.stringify(v))}catch{}}};
-let mastery=store.get('m',{}), S=Object.assign({region:'Europe',ask:'Name',ans:'Tap map',theme:'vivid',borders:true,len:10},store.get('s',{}));
+let mastery=store.get('m',{}), S=Object.assign({region:'Europe',ask:'Name',ans:'Tap map',theme:'vivid',sink:true,auto:false,borders:true,len:10},store.get('s',{}));
 if(![10,20,'All'].includes(S.len))S.len='All';
 const REG={Europe:[-24,35,45,71],Africa:[-18,-35,52,37],Asia:[35,-10,145,55],'North America':[-135,8,-55,62],'South America':[-82,-55,-34,13],Oceania:[112,-47,190,2],World:[-169,-56,191,78]};
 const features=topojson.feature(topo,topo.objects.countries).features;
@@ -71,14 +71,17 @@ function matches(input,c,field){const t=norm(input);if(!t)return false;const lis
 /* game */
 let map=makeMap($('map')), G=null, cont=null;
 /* after an answer nothing moves until the player taps (or presses Enter) */
-function hold(fn){const t0=performance.now(),game=G;G.pause?.();
-  const go=()=>{if(cont!==go||G!==game||performance.now()-t0<350)return;cont=null;G.resume?.();fn()};cont=go;
+function hold(fn,ok){const t0=performance.now(),game=G;G.pause?.();
+  const go=()=>{if(cont!==go||G!==game||performance.now()-t0<350)return;cont=null;G.resume?.();fn()};cont=go;map.tap=()=>go();
+  if(ok&&S.auto){setTimeout(go,600);return}
   const b=document.createElement('button');b.className='on go';b.id='next';b.textContent='Continue';b.onpointerdown=e=>e.preventDefault();b.onclick=go;
-  $('skip')?.parentElement.remove();b.style.marginTop='8px';$('a').append(b);map.tap=()=>go()}
+  // Continue takes the place of "I don't know", so nothing on screen shifts
+  $('skip')?.remove();const row=$('a').querySelector('.row')||$('a').appendChild(Object.assign(document.createElement('div'),{className:'row'}));row.append(b)}
 for(const id of ['q','wrap'])$(id).addEventListener('click',e=>{if(id==='q'||(e.target.id!=='map'&&!e.target.closest('#zoom')))cont?.()});
 addEventListener('keydown',e=>{if(e.key==='Enter'&&cont&&!e.repeat){e.preventDefault();cont()}});
+const layout=v=>$('game').className=v;
 const say=(html,ok)=>{$('fb').innerHTML=html?`<div style="border-color:var(--${ok?'ok':'no'})">${html}</div>`:''};
-function open(title){if(!history.state)history.pushState(1,'');$('home').style.display='none';$('game').style.display='flex';$('title').textContent=title;$('q').innerHTML='';$('a').innerHTML='';say('');$('wrap').style.display='';
+function open(title){if(!history.state)history.pushState(1,'');$('home').style.display='none';$('game').style.display='flex';$('title').textContent=title;$('q').innerHTML='';$('a').innerHTML='';say('');layout('');
   map.size();map.build(S.region);map.paint=()=>null;map.tap=null;map.dots=true;map.home()}
 function close(){clearInterval(G?.timer);G=null;cont=null;$('game').style.display='none';$('home').style.display='';home()}
 function clock(extra){let t0=Date.now(),held=0;clearInterval(G.timer);G.pause=()=>held||=Date.now();G.resume=()=>{if(held){t0+=Date.now()-held;held=0}};G.elapsed=()=>(held||Date.now())-t0;const f=()=>{const s=G.elapsed()/1000|0;$('stat').textContent=`${extra()} · ${s/60|0}:${String(s%60).padStart(2,'0')}`};G.tick=f;f();G.timer=setInterval(f,500)}
@@ -86,42 +89,95 @@ function grade(c,ok){mastery[c.a3]=Math.max(0,Math.min(4,ok?lvl(c)+1:Math.max(1,
 const prompt=(c,ask)=>ask==='Flag'?`<small>this flag</small><img src="${flagURL(c)}" alt="flag">`:ask==='Capital'?`<small>capital city</small><span class="big">${c.cap[0]||c.name}</span>`:ask==='Shape'?`<small>this shape</small>${silhouette(c)}`:`<small>country</small><span class="big">${c.name}</span>`;
 function silhouette(c){const s=features.find(f=>byN[f.id]===c);if(!s)return`<span class="big">${c.name}</span>`;const g=s.geometry,parts=g.type==='MultiPolygon'?g.coordinates:[g.coordinates];
   const big=Math.max(...parts.map(q=>d3.geoArea({type:'Polygon',coordinates:q})));const f={type:'MultiPolygon',coordinates:parts.filter(q=>d3.geoArea({type:'Polygon',coordinates:q})>big*.04)};
-  const pr=d3.geoMercator().rotate([-c.ll[0],0]).fitSize([120,76],f);return`<svg width="120" height="76" style="vertical-align:middle"><path d="${d3.geoPath(pr)(f)}" fill="var(--ac)"/></svg>`}
+  const pr=d3.geoMercator().rotate([-c.ll[0],0]).fitSize([300,260],f);return`<svg class="shape" viewBox="-2 -2 304 264"><path d="${d3.geoPath(pr)(f)}" fill="var(--ac)"/></svg>`}
 
 function quiz(title,pick){
-  open(title);G={queue:pick,i:0,right:0,total:pick.length,missed:new Set()};clock(()=>`${G.right}/${G.total}`);next();
+  open(title);G={queue:pick,i:0,right:0,total:pick.length,missed:new Set(),hinted:new Set()};if(pick.some(q=>q.ans==='Tap flag'))buildFlags();clock(()=>`${G.right}/${G.total}`);next();
 }
 function smartQueue(){return shuffle(inRegion()).sort((a,b)=>lvl(a)-lvl(b)).slice(0,S.len==='All'?20:S.len).sort(()=>Math.random()-.5).map(c=>{const l=lvl(c);
   return{c,...(l<=0?{ask:'Name',ans:'Tap map'}:l===1?{ask:'Flag',ans:'Tap map'}:l===2?{ask:'Shape',ans:'Choose'}:l===3?{ask:'Map',ans:'Type'}:{ask:'Capital',ans:'Type'})}})}
 const flagTwin=(a,b)=>['MCO','IDN'].includes(a.a3)&&['MCO','IDN'].includes(b.a3);
+const mapHidden=()=>$('game').className!=='';
+/* questions that do not use the map show only the question; the atlas is one tap away */
+function atlasButton(c){
+  const row=$('a').querySelector('.row')||$('a').appendChild(Object.assign(document.createElement('div'),{className:'row'})),b=document.createElement('button');
+  const label=()=>b.textContent=mapHidden()?(G.done?'View atlas':'View atlas (hint)'):'Hide atlas';
+  b.id='peek';b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{
+    if(!mapHidden())layout('solo');
+    else{if(!G.done)G.hinted.add(c);layout('');map.size();map.home();map.focus(c)}
+    label()};
+  label();row.append(b);G.peekLabel=label;
+}
 function next(){
-  if(!G)return;cont=null;say('');$('a').innerHTML='';map.tap=null;map.paint=()=>null;
+  if(!G)return;cont=null;say('');$('a').innerHTML='';map.tap=null;map.paint=()=>null;G.peekLabel=null;G.clearFlags?.();G.clearFlags=null;
   const item=G.queue[G.i];if(!item)return done();
-  const {c,ask,ans}=item;G.done=false;map.home();
+  const {c,ask,ans}=item;G.done=false;
+  const view=ans==='Tap flag'?'flags':ans==='Tap map'||ask==='Map'?'':'solo';
+  layout(view);if(!view){map.size();map.home()}
+  const skip='<button id="skip">I don\'t know</button>';
   if(ans==='Tap map'){ $('q').innerHTML=prompt(c,ask); map.tap=hit=>{if(!hit||G.done)return;answer(hit===c||(ask==='Flag'&&flagTwin(c,hit)),hit)};
-    $('a').innerHTML='<div class="row"><button id="skip">I don\'t know</button></div>';$('skip').onclick=()=>!G.done&&answer(false);return}
+    $('a').innerHTML=`<div class="row">${skip}</div>`;$('skip').onclick=()=>!G.done&&answer(false);return}
+  if(ans==='Tap flag'){ $('q').innerHTML=prompt(c,ask);
+    $('a').innerHTML=`<div class="row">${skip}<button id="sink"></button></div>`;const t=$('sink'),label=()=>t.textContent='Found flags: '+(S.sink?'to the bottom':'stay in place');label();
+    t.onclick=()=>{S.sink=!S.sink;store.set('s',S);label();placeFound()};$('skip').onclick=()=>!G.done&&answer(false);return}
   const want=ask==='Name'?'cap':'name';
-  map.paint=x=>x===c&&ask==='Map'?css('--ac'):null; if(ask==='Map'){map.focus(c);$('q').innerHTML='<small>highlighted on the map</small><span class="big">Which country?</span>'}
+  map.paint=x=>x===c?css('--ac'):null; if(ask==='Map'){map.focus(c);$('q').innerHTML='<small>highlighted on the map</small><span class="big">Which country?</span>'}
   else $('q').innerHTML=prompt(c,ask)+(want==='cap'?'<small>what is its capital?</small>':'<small>which country?</small>');
-  if(ans==='Type'){$('a').innerHTML=`<input id="in" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${want==='cap'?'Type the capital':'Type the country'}, then Enter" enterkeyhint="go"><div class="row"><button id="skip">I don't know</button></div>`;
+  if(ans==='Type'){$('a').innerHTML=`<input id="in" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${want==='cap'?'Type the capital':'Type the country'}, then Enter" enterkeyhint="go"><div class="row">${skip}</div>`;
     const i=$('in');i.focus();i.oninput=()=>{const t=norm(i.value);if(!G.done&&(want==='cap'?capsOf(c):namesOf(c).slice(0,1)).includes(t))answer(true)};
-    i.onkeydown=e=>{if(e.key==='Enter'&&i.value&&!G.done){e.stopPropagation();answer(matches(i.value,c,want)||(ask==='Flag'&&C.some(o=>flagTwin(c,o)&&matches(i.value,o,want))))}};$('skip').onclick=()=>!G.done&&answer(false);return}
+    i.onkeydown=e=>{if(e.key==='Enter'&&i.value&&!G.done){e.stopPropagation();answer(matches(i.value,c,want)||(ask==='Flag'&&C.some(o=>flagTwin(c,o)&&matches(i.value,o,want))))}};$('skip').onclick=()=>!G.done&&answer(false);if(view)atlasButton(c);return}
   const others=shuffle(C.filter(o=>o!==c&&o.region===c.region&&(want!=='cap'||o.cap.length))).sort((a,b)=>c.borders.includes(b.a3)-c.borders.includes(a.a3)).slice(0,3);
-  const box=document.createElement('div');box.className='grid';for(const o of shuffle([c,...others])){const b=document.createElement('button');b.textContent=want==='cap'?o.cap[0]:o.name;b.onclick=()=>{if(G.done)return cont?.();b.style.borderColor=css(o===c?'--ok':'--no');answer(o===c,o)};box.append(b)}$('a').append(box);
+  const box=document.createElement('div');box.className='grid';for(const o of shuffle([c,...others])){const b=document.createElement('button');b.textContent=want==='cap'?o.cap[0]:o.name;if(o===c)b.dataset.right=1;b.onclick=()=>{if(G.done)return cont?.();b.style.borderColor=css(o===c?'--ok':'--no');answer(o===c,o)};box.append(b)}$('a').append(box);
+  if(view)atlasButton(c);
 }
 function answer(ok,hit){
   G.done=true;const item=G.queue[G.i],{c}=item;
   if(!G.missed.has(c))grade(c,ok);
-  if(ok){if(!G.missed.has(c))G.right++}else if(!G.missed.has(c)){G.missed.add(c);G.queue.splice(Math.min(G.queue.length,G.i+4),0,item)}
+  if(ok){if(!G.missed.has(c)&&!G.hinted.has(c))G.right++}else if(!G.missed.has(c)){G.missed.add(c);G.queue.splice(Math.min(G.queue.length,G.i+4),0,item)}
   map.paint=x=>x===c?css('--ok'):(!ok&&x===hit)?css('--no'):null;
   let msg=ok?`✓ <b>${c.name}</b> · ${c.cap[0]||''}`:`It was <b>${c.name}</b> · ${c.cap[0]||''}`;
-  if(!ok&&hit&&hit!==c){const km=Math.round(d3.geoDistance(c.ll,hit.ll)*6371/10)*10;msg=`That is ${hit.name}, ${km} km off`+(c.borders.includes(hit.a3)?' (a neighbour!)':'')+`. ${c.name} is green.`;}
-  say(msg,ok);map.focus(c);G.tick();G.i++;hold(next);
+  if(!ok&&hit&&hit!==c){const km=Math.round(d3.geoDistance(c.ll,hit.ll)*6371/10)*10;
+    if(item.ans==='Tap map')msg=`That is ${hit.name}, ${km} km off`+(c.borders.includes(hit.a3)?' (a neighbour!)':'')+`. ${c.name} is green.`;
+    if(item.ans==='Tap flag')msg=`That is ${hit.name}. ${c.name} is green.`}
+  if(ok&&G.hinted.has(c)&&!G.missed.has(c))msg+=' · with a hint';
+  if(item.ans==='Tap flag')markFlag(c,ok,hit);
+  const right=$('a').querySelector('[data-right]');if(right)right.style.borderColor=css('--ok');
+  say(msg,ok);if(!mapHidden())map.focus(c);G.peekLabel?.();G.tick();G.i++;hold(item.ans==='Tap flag'&&ok?()=>{sinkFlag(c);next()}:next,ok);
 }
+
+/* flag grid: tiles are built once per round from one picture per region, and only ever moved with transforms */
+const COLS=8,sheet=r=>`flags-${r.replace(' ','-')}.webp`,tile={};
+function flagStyle(c){const list=C.filter(o=>o.region===c.region),i=list.indexOf(c),rows=Math.ceil(list.length/COLS);
+  return`background-image:url(${sheet(c.region)});background-size:${COLS*100}% ${rows*100}%;background-position:${i%COLS/(COLS-1)*100}% ${(i/COLS|0)/(rows-1)*100}%`}
+function buildFlags(){
+  const list=shuffle(inRegion());$('todo').innerHTML=$('found').innerHTML='';$('foundhead').textContent='';$('flags').scrollTop=0;
+  for(const c of list){const b=document.createElement('button');b.className='flag';b.dataset.a=c.a3;b.dataset.n=$('todo').children.length;b.innerHTML=`<i style="${flagStyle(c)}"></i><small></small>`;tile[c.a3]=b;$('todo').append(b)}
+  $('flags').onclick=e=>{if(G.done)return cont?.();const b=e.target.closest('.flag');if(!b||b.classList.contains('got'))return;
+    const c=G.queue[G.i].c,hit=by3[b.dataset.a];
+    if(hit!==c&&flagTwin(c,hit)){const o=tile[c.a3];b.dataset.a=c.a3;o.dataset.a=hit.a3;tile[c.a3]=b;tile[hit.a3]=o;return answer(true,c)}
+    answer(hit===c,hit)};
+}
+function markFlag(c,ok,hit){
+  const put=(x,cls)=>{tile[x.a3].classList.add(cls);tile[x.a3].lastChild.textContent=x.name};
+  put(c,'right');if(!ok&&hit)put(hit,'wrong');
+  const v=$('flags').getBoundingClientRect(),r=tile[c.a3].getBoundingClientRect();if(!ok&&(r.top<v.top||r.bottom>v.bottom))tile[c.a3].scrollIntoView({block:'center',behavior:'smooth'});
+  const clear=()=>{for(const x of[c,hit])if(x){const t=tile[x.a3];t.classList.remove('right','wrong');if(!t.classList.contains('got'))t.lastChild.textContent=''}};
+  G.clearFlags=clear;
+}
+function moveTiles(change){
+  const v=$('flags').getBoundingClientRect(),all=[...document.querySelectorAll('.flag')],was=new Map(all.map(t=>[t,t.getBoundingClientRect()]));change();
+  const now=all.map(t=>[t,t.getBoundingClientRect()]);
+  for(const [t,n] of now){const o=was.get(t),dx=o.left-n.left,dy=o.top-n.top;if((dx||dy)&&((o.bottom>v.top&&o.top<v.bottom)||(n.bottom>v.top&&n.top<v.bottom)))t.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}
+}
+function placeFound(){moveTiles(()=>{const got=[...document.querySelectorAll('.flag.got')];
+  if(S.sink)$('found').append(...got);else $('todo').append(...[...document.querySelectorAll('.flag')].sort((x,y)=>x.dataset.n-y.dataset.n));$('foundhead').textContent=S.sink&&got.length?`Found ${got.length}`:''})}
+function sinkFlag(c){const t=tile[c.a3];t.classList.add('got');
+  if(S.sink)moveTiles(()=>{$('found').prepend(t);$('foundhead').textContent=`Found ${$('found').children.length}`})}
+
 /* high scores: one record per region, question, answer and round length.
    First-try accuracy decides, time only breaks ties. */
 let records=store.get('r',{});
-const ASKS={Name:['Tap map','Type','Choose'],Flag:['Tap map','Type','Choose'],Capital:['Tap map','Type','Choose'],Shape:['Tap map','Type','Choose'],Map:['Type','Choose']};
+const ASKS={Name:['Tap map','Tap flag','Type','Choose'],Flag:['Tap map','Type','Choose'],Capital:['Tap map','Tap flag','Type','Choose'],Shape:['Tap map','Tap flag','Type','Choose'],Map:['Type','Choose']};
 // Tuvalu has no outline in the map data, so it cannot be asked by shape
 const pool=(region,ask)=>C.filter(c=>(region==='World'||c.region===region)&&(ask!=='Shape'||c.a3!=='TUV'));
 const setup=(o={})=>{const q={region:S.region,ask:S.ask,ans:S.ans,len:S.len,...o};if(q.len>=pool(q.region,q.ask).length)q.len='All';return q};
@@ -137,7 +193,7 @@ function saveRecord(){
   records[keyOf(q)]=r;store.set('r',records);navigator.storage?.persist?.();
   return`<small class="new">${old?'New high score!':'First score set!'}</small><small>${show(r)}</small>${old?`<small>Before: ${show(old)}</small>`:''}`;
 }
-function done(){const score=saveRecord();clearInterval(G.timer);$('q').innerHTML=`<span class="big">${G.right} of ${G.total} first try</span>${score}<small>${G.missed.size?'Practise next: '+[...G.missed].map(c=>c.name).join(', '):'Flawless'}</small>`;map.home();map.paint=x=>lvl(x)?LV[lvl(x)]:null;map.draw();
+function done(){layout('');map.size();const score=saveRecord();clearInterval(G.timer);$('q').innerHTML=`<span class="big">${G.right} of ${G.total} first try</span>${score}<small>${G.missed.size+G.hinted.size?'Practise next: '+[...new Set([...G.missed,...G.hinted])].map(c=>c.name).join(', '):'Flawless'}</small>`;map.home();map.paint=x=>lvl(x)?LV[lvl(x)]:null;map.draw();
   $('a').innerHTML='<div class="row"><button id="again" class="on">Another round</button></div>';$('again').onclick=G.again}
 
 function start(mode){
@@ -164,22 +220,22 @@ function mystery(){
   open('Mystery country');const c=shuffle(inRegion().filter(c=>map.pt[c.a3].s))[0];G={};let n=1,score=100;clock(()=>`${score} pts`);
   const nb=c.borders.map(b=>by3[b]?.name).filter(Boolean);
   const clues=[`It is in ${c.region}. ${nb.length?'It has '+nb.length+' land neighbour'+(nb.length>1?'s':''):'It has no land borders'}.`,`Size: about ${Math.round(c.area).toLocaleString('en')} km²`,nb.length?'One neighbour is '+shuffle(nb)[0]:'Its name starts with '+c.name[0],silhouette(c),'Capital: '+(c.cap[0]||'none'),`<img src="${flagURL(c)}" alt="flag">`];
-  $('wrap').style.display='none';
+  layout('plain');
   $('a').innerHTML='<input id="in" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Your guess, then Enter"><div class="row"><button id="more">Another clue (−15)</button><button id="give">Give up</button></div>';
   const show=()=>$('q').innerHTML='<span class="big">Who am I?</span>'+clues.slice(0,n).map(t=>`<div class="picks">${t}</div>`).join('');
   const more=()=>{if(n<clues.length){n++;score-=15;show();G.tick()}};
-  const end=ok=>{clearInterval(G.timer);$('wrap').style.display='';map.size();map.home();map.paint=x=>x===c?css(ok?'--ok':'--no'):null;map.focus(c);grade(c,ok);
+  const end=ok=>{clearInterval(G.timer);layout('');map.size();map.home();map.paint=x=>x===c?css(ok?'--ok':'--no'):null;map.focus(c);grade(c,ok);
     $('q').innerHTML=`<span class="big">${c.name}</span><small>${ok?score+' points':'Next time'}</small>`;$('a').innerHTML='<div class="row"><button id="again" class="on">New mystery</button></div>';$('again').onclick=mystery};
   show();const i=$('in');i.focus();i.onkeydown=e=>{if(e.key!=='Enter'||!i.value)return;if(matches(i.value,c))end(true);else{say('Not '+i.value.replace(/[<&]/g,''),false);i.value='';more()}};
   $('more').onclick=more;$('give').onclick=()=>end(false);
 }
 const TWINS=[['TCD','ROU','AND','MDA'],['IDN','MCO','POL','SGP'],['IRL','CIV','ITA','MEX'],['NZL','AUS','FJI','TUV'],['NLD','LUX','FRA','RUS'],['SVN','SVK','RUS','SRB'],['COL','ECU','VEN','ARM'],['MLI','GIN','SEN','CMR'],['NOR','ISL','DNK','FIN'],['JOR','SDN','PSE','KWT'],['QAT','BHR','MLT','PER'],['NIC','SLV','HND','ARG'],['EGY','IRQ','SYR','YEM']];
 function twins(){
-  open('Flag look-alikes');$('wrap').style.display='none';const rounds=shuffle(TWINS).slice(0,8);let i=0,right=0;G={};clock(()=>`${right}/8`);
+  open('Flag look-alikes');layout('plain');const rounds=shuffle(TWINS).slice(0,8);let i=0,right=0;G={};clock(()=>`${right}/8`);
   const ask=()=>{if(!G)return;cont=null;const g=rounds[i];if(!g){clearInterval(G.timer);$('q').innerHTML=`<span class="big">${right} of 8</span>`;$('a').innerHTML='<div class="row"><button id="again" class="on">Again</button></div>';$('again').onclick=twins;return}
     const c=by3[shuffle(g)[0]];let locked=false;$('q').innerHTML=`<small>which flag belongs to</small><span class="big">${c.name}</span>`;say('');
     const box=document.createElement('div');box.className='grid';for(const a of shuffle(g)){const b=document.createElement('button');b.innerHTML=`<img src="${flagURL(by3[a])}" alt="">`;b.dataset.a=a;
-      b.onclick=()=>{if(locked)return cont?.();locked=true;const ok=a===c.a3;if(ok)right++;grade(c,ok);G.tick();[...box.children].forEach(x=>{x.insertAdjacentHTML('beforeend',`<small>${by3[x.dataset.a].name}</small>`);if(x.dataset.a===c.a3)x.style.borderColor=css('--ok')});if(!ok)b.style.borderColor=css('--no');i++;hold(ask)};box.append(b)}
+      b.onclick=()=>{if(locked)return cont?.();locked=true;const ok=a===c.a3;if(ok)right++;grade(c,ok);G.tick();[...box.children].forEach(x=>{x.insertAdjacentHTML('beforeend',`<small>${by3[x.dataset.a].name}</small>`);if(x.dataset.a===c.a3)x.style.borderColor=css('--ok')});if(!ok)b.style.borderColor=css('--no');i++;hold(ask,ok)};box.append(b)}
     $('a').innerHTML='';$('a').append(box)};
   ask();
 }
@@ -212,12 +268,13 @@ function chips(id,list,cur,set){$(id).innerHTML='';for(const v of list){const b=
 function home(){
   document.body.className=S.theme;
   chips('regions',Object.keys(REG),S.region,v=>S.region=v);
-  chips('ask',['Name','Flag','Capital','Shape','Map'],S.ask,v=>{S.ask=v;if(v==='Name'&&S.ans==='Tap map'){}else if(v==='Map'&&S.ans==='Tap map')S.ans='Type'});
-  chips('ans',S.ask==='Map'?['Type','Choose']:['Tap map','Type','Choose'],S.ans,v=>S.ans=v);
+  chips('ask',['Name','Flag','Capital','Shape','Map'],S.ask,v=>{S.ask=v;if(!ASKS[v].includes(S.ans))S.ans=ASKS[v].includes('Tap map')?'Tap map':'Type'});
+  chips('ans',ASKS[S.ask],S.ans,v=>S.ans=v);
   chips('lens',[10,20,'All'],S.len,v=>S.len=v);
   const q=setup(),best=record(q);$('best').innerHTML=best?'High score: '+show(best):'No high score yet for this quiz';
   board();
   chips('themes',['night','paper','vivid'],S.theme,v=>S.theme=v);
+  $('auto').textContent='After a right answer: '+(S.auto?'go on by itself':'wait for my tap');
   $('bord').textContent='Country borders: '+(S.borders?'on':'off');
   $('modes').innerHTML='';for(const [id,n,d] of MODES){const b=document.createElement('button');b.className='mode';b.innerHTML=`<b>${n}</b><span>${d}</span>`;b.onclick=()=>start(id);$('modes').append(b)}
   document.querySelector('meta[name=theme-color]').content=css('--bg');
@@ -225,8 +282,11 @@ function home(){
   atlas.size();atlas.build(S.region);atlas.paint=c=>lvl(c)?LV[lvl(c)]:null;atlas.home();
 }
 $('custom').onclick=()=>start('custom');$('back').onclick=()=>history.state?history.back():close();$('zi').onclick=()=>map.zoom(1.6);$('zo').onclick=()=>map.zoom(1/1.6);$('zr').onclick=()=>map.home();
+$('auto').onclick=()=>{S.auto=!S.auto;store.set('s',S);home()};
 $('bord').onclick=()=>{S.borders=!S.borders;store.set('s',S);home()};
 $('reset').onclick=()=>{const b=$('reset');if(b.dataset.sure){mastery={};store.set('m',mastery);b.textContent='Reset my atlas';delete b.dataset.sure;home()}else{b.dataset.sure=1;b.textContent='Tap again to erase'}};
 addEventListener('popstate',()=>{if(G)close()});
-new ResizeObserver(()=>{if(G&&$('wrap').style.display!=='none'){const k=map.w,h=map.h;map.size();if(k&&(map.w!==k||map.h!==h)){map.x+=(map.w-k)/2;map.y+=(map.h-h)/2}map.draw()}}).observe($('wrap'));
+new ResizeObserver(()=>{if(G&&$('wrap').clientWidth){const k=map.w,h=map.h;map.size();if(k&&(map.w!==k||map.h!==h)){map.x+=(map.w-k)/2;map.y+=(map.h-h)/2}map.draw()}}).observe($('wrap'));
 atlas=makeMap($('atlas'));home();
+if('serviceWorker' in navigator){const had=navigator.serviceWorker.controller;let fresh=false;const swap=()=>{if(fresh&&!G)location.reload()};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){fresh=true;swap()}});addEventListener('popstate',()=>setTimeout(swap));navigator.serviceWorker.register('sw.js')}
