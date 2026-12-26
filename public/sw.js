@@ -1,6 +1,6 @@
 // Everything is cached on first visit, so the app works without the server.
 // Each open refreshes the cache in the background; the next open shows the new version.
-const CACHE='geodude-v1';
+const CACHE='geodude-v2';
 const FILES=['./','index.html','app.js','data.js','d3-array.min.js','d3-geo.min.js','topojson-client.min.js','manifest.json','icon-192.png','icon-512.png','icon-maskable.png'];
 const fresh=u=>new Request(u,{cache:'no-cache'});
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(fresh))).then(()=>self.skipWaiting())));

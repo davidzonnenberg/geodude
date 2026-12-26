@@ -20,3 +20,7 @@ Open the server's Tailscale address on port 8448 and choose "Add to Home screen"
 ## Data
 
 Map: world-atlas (Natural Earth). Countries: world-countries (ODbL). Flags: flag-icons (MIT). Libraries: d3-geo and topojson-client (ISC).
+
+## High scores
+
+One record per region, question type, answer type and round length. First-try accuracy decides, and time breaks ties (the clock stops while an answer is shown). The score board counts full rounds only: bronze from 70%, silver from 90%, gold at 100%.
