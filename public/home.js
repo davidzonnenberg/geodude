@@ -65,7 +65,6 @@ $('board').onclick=e=>{const k=e.target.dataset.q;if(!k)return;[S.region,S.ask,S
 function renderSettings(){
   chips('themes',[['night','Night'],['paper','Paper'],['vivid','Vivid']],S.theme,v=>S.theme=v);
   const set=(id,label,value,flip)=>{$(id).innerHTML=`${label}<b>${value}</b>`;$(id).onclick=()=>{flip();save();home()}};
-  set('bord','Country borders',S.borders?'On':'Off',()=>S.borders=!S.borders);
   set('auto','After a right answer',S.auto?'Go on by itself':'Wait for my tap',()=>S.auto=!S.auto);
   set('sinkset','Found flags and outlines',S.sink?'Move to the bottom':'Stay in place',()=>S.sink=!S.sink);
   set('syncset','Sync with the homeserver',S.sync?'On':'Off',()=>{S.sync=!S.sync;if(S.sync)sync()});$('syncinfo').textContent=syncText();

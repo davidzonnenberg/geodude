@@ -55,7 +55,7 @@ function makeMap(cv){
   M.draw=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;const g=M.ctx;g.setTransform(M.d,0,0,M.d,0,0);g.fillStyle=css('--sea');g.fillRect(0,0,M.w,M.h);
     g.translate(M.x,M.y);g.scale(M.k,M.k);g.lineJoin='round';
     const land=css('--land'),edge=css('--edge');
-    for(const s of M.shapes){const col=s.c&&M.paint(s.c);g.fillStyle=col||land;g.fill(s.p);if(S.borders){g.strokeStyle=edge;g.lineWidth=.7/M.k;g.stroke(s.p)}else if(!col){g.strokeStyle=land;g.lineWidth=1/M.k;g.stroke(s.p)}}
+    for(const s of M.shapes){const col=s.c&&M.paint(s.c);g.fillStyle=col||land;g.fill(s.p);if(!M.plain){g.strokeStyle=edge;g.lineWidth=.7/M.k;g.stroke(s.p)}else if(!col){g.strokeStyle=land;g.lineWidth=1/M.k;g.stroke(s.p)}}
     if(M.dots)for(const c of members(M.area)){const p=M.pt[c.a3];if(!p.small)continue;g.beginPath();g.arc(p.xy[0],p.xy[1],5/M.k,0,7);g.fillStyle=M.paint(c)||land;g.fill();g.strokeStyle=edge;g.lineWidth=1.2/M.k;g.stroke()}
   })};
   M.hit=(sx,sy)=>{const wx=(sx-M.x)/M.k,wy=(sy-M.y)/M.k;let near=null,nd=16;
@@ -126,7 +126,7 @@ addEventListener('keydown',e=>{if(e.key==='Enter'&&cont&&!e.repeat){e.preventDef
 const layout=v=>$('game').className=v;
 const say=(html,ok)=>{$('fb').innerHTML=html?`<div style="border-color:var(--${ok?'ok':'no'})">${html}</div>`:''};
 function open(title){$('sheet').classList.remove('open');if(!history.state)history.pushState(1,'');$('home').style.display='none';$('game').style.display='flex';$('title').textContent=title;$('q').innerHTML='';$('a').innerHTML='';say('');layout('');
-  map.size();map.build(areaOf(S.region));map.paint=()=>null;map.tap=null;map.dots=true;map.home()}
+  map.size();map.build(areaOf(S.region));map.paint=()=>null;map.tap=null;map.dots=true;map.plain=false;map.home()}
 function close(){clearInterval(G?.timer);G=null;cont=null;$('game').style.display='none';$('home').style.display='';home()}
 function clock(extra){let t0=Date.now(),held=0;clearInterval(G.timer);G.pause=()=>held||=Date.now();G.resume=()=>{if(held){t0+=Date.now()-held;held=0}};G.elapsed=()=>(held||Date.now())-t0;const f=()=>{const s=G.elapsed()/1000|0;$('stat').textContent=`${extra()} · ${s/60|0}:${String(s%60).padStart(2,'0')}`};G.tick=f;f();G.timer=setInterval(f,500)}
 function grade(c,ok){mastery[c.a3]=Math.max(0,Math.min(4,ok?lvl(c)+1:Math.max(1,lvl(c)-1)));store.set('m',mastery);
@@ -160,11 +160,13 @@ function next(){
   if(!G)return;cont=null;say('');$('a').innerHTML='';map.tap=null;map.paint=()=>null;G.peekLabel=null;G.clearFlags?.();G.clearFlags=null;
   const item=G.queue[G.i];if(!item)return done();
   const {c,ask,ans}=item;G.done=false;if(item.area&&item.area!==map.area)map.build(item.area);
+  map.plain=ans==='Map'&&!S.borders; // the hard version: borders only appear once you have answered
   const [wanted,how]=ans.split(':'),view=isGrid(ans)?(ask==='Map'?'flags withmap':'flags'):ans==='Map'||ask==='Map'?'':'solo';
   layout(view);if(!mapHidden()){map.size();map.home()}
   const skip='<button id="skip">I don\'t know</button>';
   if(ans==='Map'){ $('q').innerHTML=prompt(c,ask); map.tap=hit=>{if(!hit||G.done)return;answer(hit===c||(ask==='Flag'&&flagTwin(c,hit)),hit)};
-    $('a').innerHTML=`<div class="row">${skip}</div>`;$('skip').onclick=()=>!G.done&&answer(false);return}
+    $('a').innerHTML=`<div class="row">${skip}<button id="edges"></button></div>`;const e=$('edges'),label=()=>e.textContent='Borders: '+(S.borders?'on':'off');label();
+    e.onclick=()=>{S.borders=!S.borders;store.set('s',S);label();if(!G.done){map.plain=!S.borders;map.draw()}};$('skip').onclick=()=>!G.done&&answer(false);return}
   if(isGrid(ans)){ if(ask==='Map'){map.paint=x=>x===c?css('--ac'):null;map.focus(c);$('q').innerHTML=`<small>highlighted on the map</small><span class="big">Which ${LABEL[ans]}?</span>`}else $('q').innerHTML=prompt(c,ask)+`<small>tap its ${LABEL[ans]}</small>`;
     $('a').innerHTML=`<div class="row">${skip}<button id="sink"></button></div>`;const t=$('sink'),label=()=>t.textContent='Found ones: '+(S.sink?'to the bottom':'stay in place');label();
     t.onclick=()=>{S.sink=!S.sink;store.set('s',S);label();placeFound()};$('skip').onclick=()=>!G.done&&answer(false);return}
@@ -180,7 +182,7 @@ function next(){
   if(view)atlasButton(c);
 }
 function answer(ok,hit){
-  G.done=true;const item=G.queue[G.i],{c}=item;
+  G.done=true;map.plain=false;const item=G.queue[G.i],{c}=item;
   if(!G.missed.has(c)){grade(c,ok);learn(item,ok&&!G.hinted.has(c),hit)}
   if(ok){if(!G.missed.has(c)&&!G.hinted.has(c))G.right++}else if(!G.missed.has(c)){G.missed.add(c);G.queue.splice(Math.min(G.queue.length,G.i+4),0,item)}
   map.paint=x=>x===c?css('--ok'):(!ok&&x===hit)?css('--no'):null;
