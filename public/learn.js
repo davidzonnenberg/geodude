@@ -68,7 +68,7 @@ function mixups(){
 /* the atlas: tap or find a country to learn about it */
 const level=k=>!cards[k]?'new':cards[k].b<1?'shaky':cards[k].b<3?'learning':'solid';
 function explore(first){
-  const area=areaOf(S.region);open('Atlas');layout('explore');G={done:false};$('stat').textContent='';map.size();map.home();
+  const area=areaOf(S.region),all=members(area);open('',true);layout('explore');G={done:false,atlas:true};$('title').innerHTML='<button class="where"></button>';whereButtons(area);$('stat').textContent=`${all.filter(c=>lvl(c)===4).length}/${all.length} mastered`;map.size();map.home();
   let now=null;map.paint=c=>c===now?css('--ac'):lvl(c)?LV[lvl(c)]:null;
   $('a').innerHTML=inputBox('Find a country');
   const sheet=$('sheet'),hide=()=>{now=null;sheet.classList.remove('open');map.draw()};

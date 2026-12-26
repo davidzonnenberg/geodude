@@ -64,7 +64,6 @@ function makeMap(cv){
     // a small country's dot is generous over sea, but over a neighbour only the dot itself counts
     if(near&&(!s||s.c===near||nd<7))return near;return s?.c};
   M.zoom=(f,cx=M.w/2,cy=M.h/2)=>{const k=Math.max(M.min,Math.min(M.min*60,M.k*f));M.x=cx-(cx-M.x)*k/M.k;M.y=cy-(cy-M.y)*k/M.k;M.k=k;M.draw()};
-  if(cv.id==='atlas'){cv.onclick=e=>{const r=cv.getBoundingClientRect();M.tap?.(M.hit(e.clientX-r.left,e.clientY-r.top))};return M}
   const P=new Map();let moved=0;
   const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
   cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(!P.size)moved=0;else moved=99;P.set(e.pointerId,pos(e))};
@@ -125,9 +124,9 @@ for(const id of ['q','wrap'])$(id).addEventListener('click',e=>{if(id==='q'||(e.
 addEventListener('keydown',e=>{if(e.key==='Enter'&&cont&&!e.repeat){e.preventDefault();cont()}});
 const layout=v=>$('game').className=v;
 const say=(html,ok)=>{$('fb').innerHTML=html?`<div style="border-color:var(--${ok?'ok':'no'})">${html}</div>`:''};
-function open(title){$('sheet').classList.remove('open');if(!history.state)history.pushState(1,'');$('home').style.display='none';$('game').style.display='flex';$('title').textContent=title;$('q').innerHTML='';$('a').innerHTML='';say('');layout('');
+function open(title,tab){if(!tab)document.body.classList.add('playing');$('sheet').classList.remove('open');if(!tab&&!history.state)history.pushState(1,'');$('home').style.display='none';$('game').style.display='flex';$('title').textContent=title;$('q').innerHTML='';$('a').innerHTML='';say('');layout('');
   map.size();map.build(areaOf(S.region));map.paint=()=>null;map.tap=null;map.dots=true;map.plain=false;map.home()}
-function close(){clearInterval(G?.timer);G=null;cont=null;$('game').style.display='none';$('home').style.display='';home()}
+function close(){clearInterval(G?.timer);G=null;cont=null;document.body.classList.remove('playing');$('game').style.display='none';$('home').style.display='';home()}
 function clock(extra){let t0=Date.now(),held=0;clearInterval(G.timer);G.pause=()=>held||=Date.now();G.resume=()=>{if(held){t0+=Date.now()-held;held=0}};G.elapsed=()=>(held||Date.now())-t0;const f=()=>{const s=G.elapsed()/1000|0;$('stat').textContent=`${extra()} · ${s/60|0}:${String(s%60).padStart(2,'0')}`};G.tick=f;f();G.timer=setInterval(f,500)}
 function grade(c,ok){mastery[c.a3]=Math.max(0,Math.min(4,ok?lvl(c)+1:Math.max(1,lvl(c)-1)));store.set('m',mastery);
   const t=(trouble[c.a3]||0)+(ok?-1:2);if(t>0)trouble[c.a3]=Math.min(6,t);else delete trouble[c.a3];store.set('t',trouble)}
@@ -141,8 +140,6 @@ function drawOutline(c){const s=features.find(f=>byN[f.id]===c);if(!s)return`<sp
 function quiz(title,pick){
   open(title);G={queue:pick,i:0,right:0,total:pick.length,missed:new Set(),hinted:new Set()};const kind=pick.find(q=>isGrid(q.ans))?.ans;if(kind)buildFlags(kind);clock(()=>`${G.right}/${G.total}`);next();
 }
-function smartQueue(){return shuffle(inRegion()).sort((a,b)=>lvl(a)-lvl(b)).slice(0,S.len==='All'?20:S.len).sort(()=>Math.random()-.5).map(c=>{const l=lvl(c);
-  return{c,...(l<=0?{ask:'Name',ans:'Map'}:l===1?{ask:'Flag',ans:'Map'}:l===2&&c.a3!=='TUV'?{ask:'Shape',ans:'Name:Choose'}:l<4?{ask:'Map',ans:'Name:Type'}:{ask:'Flag',ans:'Capital:Type'})}})}
 const flagTwin=(a,b)=>['MCO','IDN'].includes(a.a3)&&['MCO','IDN'].includes(b.a3);
 const mapHidden=()=>!['','run','explore','flags withmap'].includes($('game').className);
 /* questions that do not use the map show only the question; the atlas is one tap away */
@@ -254,10 +251,9 @@ function done(){layout('');map.size();const score=saveRecord();clearInterval(G.t
   const miss=[...new Set([...G.missed,...G.hinted])],kind=new Map(G.queue.map(q=>[q.c,q])),again=G.again;
   $('a').innerHTML=`<div class="row">${miss.length?`<button id="drill">Practise ${miss.length===1?'the miss':miss.length+' misses'}</button><button id="keep">Save as pack</button>`:''}<button id="again" class="on go">Again</button></div>`;$('again').onclick=again;
   if(miss.length){const drill=()=>{quiz('Your misses',shuffle(miss).map(c=>kind.get(c)));G.again=drill};$('drill').onclick=drill;
-    $('keep').onclick=()=>{const n=packs.filter(p=>p.name.startsWith('Misses')).length+1;packs.push({id:Date.now().toString(36),name:'Misses '+n,list:miss.map(c=>c.a3)});store.set('packs',packs);$('keep').textContent='Saved in Train';$('keep').disabled=true}}}
+    $('keep').onclick=()=>{const n=packs.filter(p=>p.name.startsWith('Misses')).length+1;packs.push({id:Date.now().toString(36),name:'Misses '+n,list:miss.map(c=>c.a3)});store.set('packs',packs);$('keep').textContent='Saved in Learn';$('keep').disabled=true}}}
 
 function start(mode){
-  if(mode==='smart'){quiz('Smart round',smartQueue());G.again=()=>start(mode);return}
   if(mode==='custom'){const q=setup(),list=shuffle(pool(q.region,q.ask,q.ans)),best=q.len==='All'&&record(q);if(!list.length)return;
     quiz(quizName(q.ask,q.ans),(q.len==='All'?list:list.slice(0,q.len)).map(c=>({c,ask:q.ask,ans:q.ans})));
     G.setup=q;G.again=()=>start(mode);if(best)$('title').innerHTML+=`<small>best ${best.right}/${best.total} · ${time(best.ms)}</small>`;return}

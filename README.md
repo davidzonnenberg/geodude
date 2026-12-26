@@ -23,7 +23,7 @@ Map: world-atlas (Natural Earth). Countries: world-countries (ODbL). Flags: flag
 
 ## Code
 
-`public/app.js` holds the map, the quizzes and the games. `public/home.js` holds the tabs, presets, training packs and score board. `public/learn.js` holds the review, mix-up drills and atlas, `public/sync.js` the sync.
+`public/app.js` holds the map, the quizzes and the games. `public/home.js` holds the tabs, favourites, packs and score board. `public/learn.js` holds the review, mix-up drills and atlas, `public/sync.js` the sync.
 
 ## Sync and backup
 

@@ -31,18 +31,19 @@ function apply(state){
 const canon=v=>JSON.stringify(v,(_,o)=>o&&typeof o==='object'&&!Array.isArray(o)?Object.fromEntries(Object.entries(o).sort(([a],[b])=>a<b?-1:1)):o);
 const put=(name,body)=>fetch(URLS+name,{method:'PUT',body,headers:{'Content-Type':'application/json'}}).then(r=>{if(!r.ok)throw Error('save '+r.status)});
 async function sync(){
-  if(!S.sync||busy||G||draft)return;busy=true;let changed=false;
+  const playing=()=>(G&&!G.atlas)||draft;
+  if(!S.sync||busy||playing())return;busy=true;let changed=false;
   try{
     const r=await fetch(URLS+'state.json',{cache:'no-store'});let remote={};
     if(r.ok){remote=await r.json();if(remote.v!==1)throw Error('unknown file')}else if(r.status!==404)throw Error('load '+r.status);
-    if(G||draft)return; // a round started meanwhile, the next sync picks it up
+    if(playing())return; // a round started meanwhile, the next sync picks it up
     const mine=local(),all=merge(mine,remote);changed=canon(all.data)!==canon(mine.data);apply(all);
     if(canon(all)!==canon(remote)){const text=JSON.stringify(all);await put('state.json',text);
       // one copy per weekday, so there is always a week of backups
       const day=new Date().toDateString();if(store.get('day','')!==day){await put(`day-${new Date().getDay()}.json`,text);store.set('day',day)}}
     syncState=Date.now();store.set('synced',syncState);syncError='';
   }catch(e){syncError=e.message||'error'}
-  finally{busy=false;if(!G&&!draft&&(changed||S.tab==='settings'))home()}
+  finally{busy=false;if(G?.atlas)map.draw();else if(!playing()&&(changed||S.tab==='settings'))home()}
 }
 function syncSoon(){clearTimeout(timer);timer=setTimeout(sync,2500)}
 const syncText=()=>!S.sync?'Scores, packs and progress stay on this device only.':syncError?'The homeserver can\'t be reached right now. Everything is safe on this device and syncs later.':syncState?`Last synced ${new Date(syncState).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}. Scores, packs and progress are the same on all your devices.`:'Not synced yet.';
