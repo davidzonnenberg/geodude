@@ -43,6 +43,10 @@ p.sub{color:var(--mut)}.row{display:flex;flex-wrap:wrap;gap:7px}
 .flag{position:relative;aspect-ratio:4/3;padding:0;border:0;border-radius:8px;overflow:hidden;background:var(--card);touch-action:manipulation;box-shadow:0 0 0 1px var(--line)}
 .flag i{position:absolute;inset:0}.flag small{position:absolute;left:0;right:0;bottom:0;background:#000b;color:#fff;font-size:11px;line-height:1.2;padding:2px 3px}.flag small:empty{display:none}
 .flag.right{box-shadow:0 0 0 4px var(--ok)}.flag.wrong{box-shadow:0 0 0 4px var(--no)}.flag.got i{opacity:.45}.flag.got::after{content:'✓';position:absolute;top:2px;right:6px;color:var(--ok);font-weight:700;text-shadow:0 0 3px #000}
+#game.run #q{max-height:58%;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:0}#game.run #q .big{font-size:22px}
+.tog button{padding:6px 11px;font-size:13px;border-radius:10px}.stops{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;overflow-y:auto;max-height:112px;width:100%;flex:0 1 auto}#game.run.solo #q{max-height:none}#game.solo .stops{max-height:none}
+.stop{padding:5px 10px;font-size:14px;color:var(--tx)}.stop.end{border-color:var(--ac)}.stop.end:last-child{border-color:var(--no)}
+.results{width:100%;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:5px}.rt{flex:none;width:100%;font-size:13px;text-align:left;padding:7px 11px}.rt.sel{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
 </style></head><body>
 <div id="home">
 <h1>Geodude</h1>

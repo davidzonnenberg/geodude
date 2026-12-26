@@ -1,6 +1,6 @@
 const {C,flags,topo}=window.DATA, $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('geodude.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('geodude.'+k,JSON.stringify(v))}catch{}}};
-let mastery=store.get('m',{}), S=Object.assign({region:'Europe',ask:'Name',ans:'Tap map',theme:'vivid',sink:true,auto:false,borders:true,len:10},store.get('s',{}));
+let mastery=store.get('m',{}), S=Object.assign({region:'Europe',ask:'Name',ans:'Tap map',theme:'vivid',sink:true,runMap:true,runMark:true,runWorld:false,auto:false,borders:true,len:10},store.get('s',{}));
 if(![10,20,'All'].includes(S.len))S.len='All';
 const REG={Europe:[-24,35,45,71],Africa:[-18,-35,52,37],Asia:[35,-10,145,55],'North America':[-135,8,-55,62],'South America':[-82,-55,-34,13],Oceania:[112,-47,190,2],World:[-169,-56,191,78]};
 const features=topojson.feature(topo,topo.objects.countries).features;
@@ -97,7 +97,7 @@ function quiz(title,pick){
 function smartQueue(){return shuffle(inRegion()).sort((a,b)=>lvl(a)-lvl(b)).slice(0,S.len==='All'?20:S.len).sort(()=>Math.random()-.5).map(c=>{const l=lvl(c);
   return{c,...(l<=0?{ask:'Name',ans:'Tap map'}:l===1?{ask:'Flag',ans:'Tap map'}:l===2?{ask:'Shape',ans:'Choose'}:l===3?{ask:'Map',ans:'Type'}:{ask:'Capital',ans:'Type'})}})}
 const flagTwin=(a,b)=>['MCO','IDN'].includes(a.a3)&&['MCO','IDN'].includes(b.a3);
-const mapHidden=()=>$('game').className!=='';
+const mapHidden=()=>!['','run'].includes($('game').className);
 /* questions that do not use the map show only the question; the atlas is one tap away */
 function atlasButton(c){
   const row=$('a').querySelector('.row')||$('a').appendChild(Object.assign(document.createElement('div'),{className:'row'})),b=document.createElement('button');
@@ -239,22 +239,64 @@ function twins(){
     $('a').innerHTML='';$('a').append(box)};
   ask();
 }
-function path(from,to){const prev={[from]:null},q=[from];while(q.length){const a=q.shift();if(a===to){const r=[];for(let x=to;x;x=prev[x])r.unshift(x);return r}for(const b of by3[a].borders)if(by3[b]&&!(b in prev)){prev[b]=a;q.push(b)}}}
+/* border run */
+by3.LKA.borders=[]; // the source lists a border with India, but there is sea in between
+/* every shortest route over land between two countries: {n: countries in between, count, list (first few)} */
+function routes(from,to,max=8){
+  const d={[from]:0},ways={[from]:1},q=[from];
+  for(const x of q){if(x===to)break;for(const y of by3[x].borders)if(by3[y]){if(!(y in d)){d[y]=d[x]+1;ways[y]=0;q.push(y)}if(d[y]===d[x]+1)ways[y]+=ways[x]}}
+  if(!(to in d))return null;
+  const list=[],walk=(x,tail)=>{if(list.length>=max)return;if(x===from)return void list.push([x,...tail]);for(const y of shuffle(by3[x].borders))if(d[y]===d[x]-1)walk(y,[x,...tail])};
+  walk(to,[]);return{n:d[to]-1,count:ways[to],list};
+}
 function route(){
-  const reg=['Europe','Africa','Asia','South America'].includes(S.region)?S.region:'World';const keep=S.region;S.region=reg;open('Border run');S.region=keep;
-  const pool=C.filter(c=>(reg==='World'||c.region===reg)&&c.borders.length);let a,b,p;for(let n=0;n<500;n++){[a,b]=shuffle(pool);p=path(a.a3,b.a3);if(p&&p.length>=4&&p.length<=6)break}
-  G={};const chain=[a];let strays=0;const best=p.length-2;clock(()=>`${chain.length-1} used · best ${best}`);
-  const paint=()=>{map.paint=c=>c===b?css('--no'):c===a?css('--ac'):chain.includes(c)?css('--ok'):null;map.draw()};paint();
-  $('q').innerHTML=`<small>travel over land</small><span class="big">${a.name} → ${b.name}</span>`;
-  $('a').innerHTML='<input id="in" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Name the next country, then Enter"><div class="row"><button id="give">Show a route</button></div>';
-  const i=$('in');i.focus();i.onkeydown=e=>{if(e.key!=='Enter'||!i.value)return;const c=C.find(c=>!chain.includes(c)&&matches(i.value,c));
-    if(!c)return say('Not found',false);if(!chain.some(x=>x.borders.includes(c.a3)))return say(c.name+' does not touch your route yet',false);
-    chain.push(c);i.value='';paint();G.tick();if(c.borders.includes(b.a3)||c===b){clearInterval(G.timer);say(`Arrived in ${chain.length-(c===b?2:1)} steps`,true)}else say('✓ '+c.name,true)};
-  $('give').onclick=()=>{clearInterval(G.timer);p.forEach(x=>{if(!chain.includes(by3[x]))chain.push(by3[x])});paint();say(p.map(x=>by3[x].name).join(' → '),true)};
+  const local=['Europe','Africa','Asia','South America'].includes(S.region)?S.region:null,reg=S.runWorld||!local?'World':local;
+  const keep=S.region;S.region=reg;open('Border run');S.region=keep;
+  const from=C.filter(c=>(reg==='World'||c.region===reg)&&c.borders.some(b=>by3[b])),[lo,hi]=reg==='World'?[5,14]:reg==='South America'?[1,4]:[2,7];
+  let a,b,best;for(let k=0;k<3000;k++){[a,b]=shuffle(from);best=routes(a.a3,b.a3);if(best&&best.n>=lo&&best.n<=hi)break}
+  G={};const mine=[];let over=false,shown=null;clock(()=>`${mine.length} in between`);
+  const chip=(c,cls='',k)=>`<button class="stop ${cls}" ${k===undefined?'disabled':`data-k="${k}" aria-label="Remove ${c.name}"`}>${c.name}${k===undefined?'':' ×'}</button>`;
+  const touch=(x,y)=>x.borders.includes(y.a3);
+  const paint=()=>{const mark=shown?shown.map(x=>by3[x]):over||S.runMark?mine:[];map.paint=c=>c===a?css('--ac'):c===b?css('--no'):mark.includes(c)?css('--ok'):null;map.draw()};
+  const view=()=>{const on=over||S.runMap;const was=!mapHidden();layout(on?'run':'run solo');if(on&&!was){map.size();map.home()}paint()};
+  const toggles=()=>`<div class="row tog">${local?`<button id="tw">Where: ${reg==='World'?'World':local}</button>`:''}<button id="tm">Map: ${S.runMap?'on':'off'}</button><button id="th">Highlight: ${S.runMark?'on':'off'}</button></div>`;
+  const draw=()=>{
+    $('q').innerHTML=`<small>travel over land in as few countries as you can</small><span class="big">${a.name} → ${b.name}</span>${toggles()}<div class="stops">${chip(a,'end')}${mine.map((c,k)=>chip(c,'',k)).join('')}${chip(b,'end')}</div>`;
+    if(local)$('tw').onclick=()=>{S.runWorld=!S.runWorld;store.set('s',S);clearInterval(G.timer);route()};
+    $('tm').onclick=()=>{S.runMap=!S.runMap;store.set('s',S);draw();view()};
+    $('th').onclick=()=>{S.runMark=!S.runMark;store.set('s',S);draw();paint()};
+    $('q').querySelectorAll('button').forEach(x=>x.onpointerdown=e=>e.preventDefault());
+    $('q').querySelector('.stops').onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;mine.splice(k,1);say('');draw();paint();G.tick()};
+    const st=$('q').querySelector('.stops');st.scrollTop=st.scrollHeight};
+  $('a').innerHTML='<input id="in" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Next country, then Enter" enterkeyhint="next"><div class="row"><button id="give">Give up</button><button id="send" class="on go">Submit route</button></div>';
+  draw();view();
+  const i=$('in');i.focus();i.onkeydown=e=>{if(e.key!=='Enter'||!i.value)return;e.preventDefault();const c=C.find(c=>matches(i.value,c));
+    if(!c)return say('I don\'t know that country',false);if(c===a||c===b||mine.includes(c))return say(c.name+' is already in your route',false);
+    mine.push(c);i.value='';say('');draw();paint();G.tick()};
+  const finish=gaveUp=>{
+    if(over)return;over=true;clearInterval(G.timer);say('');i.blur();
+    const full=[a,...mine,b],gaps=full.slice(1).map((c,k)=>touch(full[k],c)),ok=!gaveUp&&gaps.every(Boolean),perfect=ok&&mine.length===best.n;
+    const tally=store.get('b',{}),t=tally[reg]||={played:0,perfect:0};t.played++;if(perfect)t.perfect++;store.set('b',tally);
+    const bad=gaps.findIndex(g=>!g),extra=mine.length-best.n;
+    const head=gaveUp?'Here is how':perfect?'Shortest route!':ok?`Arrived, ${extra} more than needed`:'No route';
+    const why=gaveUp||ok?'':`<small>${full[bad].name} and ${full[bad+1].name} do not share a border</small>`;
+    const line=(r,k)=>`<button class="rt" data-r="${k}">${r.map(c=>c.name).join(' → ')}</button>`;
+    const more=best.count-best.list.length;
+    $('q').innerHTML=`<span class="big">${head}</span>${why}<small>${a.name} → ${b.name} · shortest has ${best.n} in between</small><div class="results">${gaveUp?'':`<small>Your route (${mine.length} in between)</small>${line(full,'me')}`}
+      <small>${best.count===1?'The only shortest route':best.count+' shortest routes'}. Tap one to see it on the map</small>${best.list.map((r,k)=>line(r.map(x=>by3[x]),k)).join('')}${more>0?`<small>and ${more} more</small>`:''}</div><small>${reg}: ${t.perfect} of ${t.played} runs perfect</small>`;
+    const pick=k=>{shown=k==='me'?full.map(c=>c.a3):best.list[k];$('q').querySelectorAll('.rt').forEach(x=>x.classList.toggle('sel',x.dataset.r===String(k)));paint()};
+    $('q').querySelectorAll('.rt').forEach(x=>x.onclick=()=>pick(x.dataset.r));
+    $('a').innerHTML='<div class="row"><button id="again" class="on go">New route</button></div>';$('again').onclick=route;
+    view();map.size();
+    // frame every route that is shown
+    const pts=[...full.map(c=>c.a3),...best.list.flat()].map(x=>map.pt[x].xy),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),pad=(Math.max(...xs)-Math.min(...xs)+Math.max(...ys)-Math.min(...ys))*.12+40;
+    map.fly(map.view([Math.min(...xs)-pad,Math.min(...ys)-pad,Math.max(...xs)+pad,Math.max(...ys)+pad],map.min*14));pick(gaveUp||!ok||!perfect?0:'me')};
+  $('send').onclick=()=>finish(false);$('give').onclick=()=>finish(true);
+  $('send').onpointerdown=e=>e.preventDefault();
 }
 
 /* home */
-const MODES=[['smart','Smart round','Picks your weakest countries. Each gets harder as you learn it: tap, then flag, shape, typing, capital.'],['all','Name them all','Type every country from memory and watch the map light up.'],['route','Border run','Get from one country to another by naming the neighbours.'],['mystery','Mystery country','Clues one by one. Fewer clues, more points.'],['twins','Flag look-alikes','Chad or Romania? Only the flags that fool people.']];
+const MODES=[['smart','Smart round','Picks your weakest countries. Each gets harder as you learn it: tap, then flag, shape, typing, capital.'],['all','Name them all','Type every country from memory and watch the map light up.'],['route','Border run','Travel over land in as few countries as you can, in your region or across the world.'],['mystery','Mystery country','Clues one by one. Fewer clues, more points.'],['twins','Flag look-alikes','Chad or Romania? Only the flags that fool people.']];
 const SHORT={Europe:'EU',Africa:'AF',Asia:'AS','North America':'NA','South America':'SA',Oceania:'OC',World:'W'};
 function board(){
   const regs=Object.keys(REG);let gold=0,n=0,h='<tr><th></th>'+regs.map(r=>`<th title="${r}">${SHORT[r]}</th>`).join('')+'</tr>';
