@@ -52,7 +52,7 @@ function mixups(){
     if(m.kind==='Map'){
       layout('');map.size();const area=c.region===o.region?c.region:'World';if(map.area!==area)map.build(area);map.home();map.paint=x=>x===c||x===o?css('--ac'):null;
       const p=[map.pt[c.a3].xy,map.pt[o.a3].xy],pad=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])*.7+35;
-      map.fly(map.view([Math.min(p[0][0],p[1][0])-pad,Math.min(p[0][1],p[1][1])-pad,Math.max(p[0][0],p[1][0])+pad,Math.max(p[0][1],p[1][1])+pad],map.min*14));
+      map.fly(map.view([Math.min(p[0][0],p[1][0])-pad,Math.min(p[0][1],p[1][1])-pad,Math.max(p[0][0],p[1][0])+pad,Math.max(p[0][1],p[1][1])+pad],map.closest()));
       $('q').innerHTML=`<small>tap the right one</small><span class="big">${c.name}</span>`;$('a').innerHTML='';
       map.tap=x=>{if(x===c||x===o)settle(x,ok=>{map.paint=y=>y===c?css('--ok'):y===o&&!ok?css('--no'):null;map.draw()})};return}
     layout('solo');

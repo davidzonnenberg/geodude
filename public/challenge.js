@@ -26,7 +26,8 @@ function versus(){
 
 const encode=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const decode=t=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
-const SHARE=location.origin+location.pathname;
+// the homeserver is private, so there is nothing to share from there until a public address exists
+const SHARE=/\.ts\.net$/.test(location.hostname)?'':location.origin+location.pathname;
 const link=(r,score)=>SHARE+'#c='+encode([1,r.list?r.list.join(''):r.region,r.ask,r.ans,r.len,r.seed,S.name||'A friend',score.right,Math.round(score.ms)]);
 /* links come from outside, so every field is checked */
 function parse(text){

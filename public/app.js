@@ -46,18 +46,21 @@ function makeMap(cv){
   M.size=()=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;M.w=r.width;M.h=r.height;cv.width=r.width*d;cv.height=r.height*d;M.d=d};
   M.view=(box,max=1e9)=>{const k=Math.min(M.w/(box[2]-box[0]),M.h/(box[3]-box[1]),max);return{k,x:M.w/2-k*(box[0]+box[2])/2,y:M.h/2-k*(box[1]+box[3])/2}};
   M.home=()=>{Object.assign(M,M.view(M.box));M.min=M.k*.8;M.draw()};
-  M.fly=to=>{const from={k:M.k,x:M.x,y:M.y},t0=performance.now();const step=t=>{let u=Math.min(1,(t-t0)/380);u=1-(1-u)**3;for(const p of['k','x','y'])M[p]=from[p]+(to[p]-from[p])*u;M.draw();if(u<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
-  M.focus=(c,lift=0)=>{const p=M.pt[c.a3];if(!p.s)return M.fly({k:M.min*4,x:M.w/2-p.xy[0]*M.min*4,y:M.h/2-lift-p.xy[1]*M.min*4});
+  M.fly=to=>{const from={k:M.k,x:M.x,y:M.y},t0=performance.now();const step=t=>{let u=Math.max(0,Math.min(1,(t-t0)/380));u=1-(1-u)**3;for(const p of['k','x','y'])M[p]=from[p]+(to[p]-from[p])*u;M.draw();if(u<1)requestAnimationFrame(step)};requestAnimationFrame(step)};
+  // never closer than about 35 degrees across (70 between the islands of Oceania), so you see where a tiny country lies
+  M.closest=()=>Math.max(M.min/.8,M.w/((M.area==='Oceania'?70:35)*15));
+  M.focus=(c,lift=0)=>{const p=M.pt[c.a3];if(!p.s){const k=M.closest();return M.fly({k,x:M.w/2-p.xy[0]*k,y:M.h/2-lift-p.xy[1]*k})}
     // frame the largest part, so overseas territories do not zoom the map out
     const g=p.s.f.geometry,parts=g.type==='MultiPolygon'?g.coordinates:[g.coordinates];let best=parts[0],a=0;for(const q of parts){const x=d3.geoArea({type:'Polygon',coordinates:q});if(x>a){a=x;best=q}}
     const [[x0,y0],[x1,y1]]=d3.geoPath(M.proj).bounds({type:'Polygon',coordinates:best});const pad=Math.max(x1-x0,y1-y0)*.9+25;
-    const to=M.view([x0-pad,y0-pad,x1+pad,y1+pad],M.min*14);to.y-=lift;M.fly(to)};
+    // and never further out than the region itself
+    let to=M.view([x0-pad,y0-pad,x1+pad,y1+pad],M.closest());const all=M.view(M.box);if(to.k<all.k)to=all;to.y-=lift;M.fly(to)};
   let pending=false;
   M.draw=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;const g=M.ctx;g.setTransform(M.d,0,0,M.d,0,0);g.fillStyle=css('--sea');g.fillRect(0,0,M.w,M.h);
     g.translate(M.x,M.y);g.scale(M.k,M.k);g.lineJoin='round';
     const land=css('--land'),edge=css('--edge');
     for(const s of M.shapes){const col=s.c&&M.paint(s.c);g.fillStyle=col||land;g.fill(s.p);if(!M.plain){g.strokeStyle=edge;g.lineWidth=.7/M.k;g.stroke(s.p)}else if(!col){g.strokeStyle=land;g.lineWidth=1/M.k;g.stroke(s.p)}}
-    if(M.dots)for(const c of members(M.area)){const p=M.pt[c.a3];if(!p.small)continue;g.beginPath();g.arc(p.xy[0],p.xy[1],5/M.k,0,7);g.fillStyle=M.paint(c)||land;g.fill();g.strokeStyle=edge;g.lineWidth=1.2/M.k;g.stroke()}
+    if(M.dots)for(const c of members(M.area)){const p=M.pt[c.a3];if(!p.small)continue;const col=M.paint(c);g.beginPath();g.arc(p.xy[0],p.xy[1],(col?8:5)/M.k,0,7);g.fillStyle=col||land;g.fill();g.strokeStyle=edge;g.lineWidth=1.2/M.k;g.stroke()}
   })};
   M.hit=(sx,sy)=>{const wx=(sx-M.x)/M.k,wy=(sy-M.y)/M.k;let near=null,nd=16;
     for(const c of C){const p=M.pt[c.a3];if(!p.small)continue;const d=Math.hypot(p.xy[0]-wx,p.xy[1]-wy)*M.k;if(d<nd){nd=d;near=c}}
@@ -251,7 +254,7 @@ function saveRecord(){
 }
 function done(){layout('');map.size();const score=saveRecord();clearInterval(G.timer);$('q').innerHTML=`<span class="big">${G.right} of ${G.total} first try</span>${versus()}${score}<small>${G.missed.size+G.hinted.size?'Practise next: '+[...new Set([...G.missed,...G.hinted])].map(c=>c.name).join(', '):'Flawless'}</small>`;map.home();map.paint=x=>lvl(x)?LV[lvl(x)]:null;map.draw();
   const miss=[...new Set([...G.missed,...G.hinted])],kind=new Map(G.queue.map(q=>[q.c,q])),again=G.again;
-  $('a').innerHTML=`<div class="row">${miss.length?`<button id="drill">Practise ${miss.length===1?'the miss':miss.length+' misses'}</button><button id="keep">Save as pack</button>`:''}</div><div class="row">${G.round?`<button id="dare">${G.round.from?'Send my result back':'Challenge a friend'}</button>`:''}<button id="again" class="on go">Again</button></div>`;if(G.round)$('dare').onclick=()=>dare(G.round,{right:G.right,total:G.total,ms:G.final});$('again').onclick=again;
+  $('a').innerHTML=`<div class="row">${miss.length?`<button id="drill">Practise ${miss.length===1?'the miss':miss.length+' misses'}</button><button id="keep">Save as pack</button>`:''}</div><div class="row">${G.round&&SHARE?`<button id="dare">${G.round.from?'Send my result back':'Challenge a friend'}</button>`:''}<button id="again" class="on go">Again</button></div>`;if(G.round&&SHARE)$('dare').onclick=()=>dare(G.round,{right:G.right,total:G.total,ms:G.final});$('again').onclick=again;
   if(miss.length){const drill=()=>{quiz('Your misses',shuffle(miss).map(c=>kind.get(c)));G.again=drill};$('drill').onclick=drill;
     $('keep').onclick=()=>{const n=packs.filter(p=>p.name.startsWith('Misses')).length+1;packs.push({id:Date.now().toString(36),name:'Misses '+n,list:miss.map(c=>c.a3)});store.set('packs',packs);$('keep').textContent='Saved in Learn';$('keep').disabled=true}}}
 
